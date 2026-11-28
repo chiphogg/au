@@ -26,7 +26,7 @@
 #include <type_traits>
 #include <utility>
 
-// Version identifier: a12743d
+// Version identifier: dc5c000
 // <iostream> support: EXCLUDED
 // <format> support: INCLUDED
 // List of included units:
@@ -355,7 +355,7 @@ struct Kibi;
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 //
 // A constexpr-compatible string constant class of a given size.
@@ -657,12 +657,12 @@ constexpr auto as_char_array(const StringConstant<N> &x) -> const char (&)[N + 1
     return x.char_array();
 }
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 // (a + b) % n
 //
@@ -766,7 +766,7 @@ constexpr uint64_t pow_mod(uint64_t base, uint64_t exp, uint64_t n) {
     return result;
 }
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -855,7 +855,7 @@ struct nonesuch {
 // `is_detected` and friends: adapted from
 // (https://en.cppreference.com/w/cpp/experimental/is_detected).
 
-namespace detail {
+namespace auimpl {
 template <class Default, class AlwaysVoid, template <class...> class Op, class... Args>
 struct detector {
     using value_t = std::false_type;
@@ -868,16 +868,16 @@ struct detector<Default, stdx::void_t<Op<Args...>>, Op, Args...> {
     using type = Op<Args...>;
 };
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <template <class...> class Op, class... Args>
-using is_detected = typename detail::detector<nonesuch, void, Op, Args...>::value_t;
+using is_detected = typename auimpl::detector<nonesuch, void, Op, Args...>::value_t;
 
 template <template <class...> class Op, class... Args>
-using detected_t = typename detail::detector<nonesuch, void, Op, Args...>::type;
+using detected_t = typename auimpl::detector<nonesuch, void, Op, Args...>::type;
 
 template <class Default, template <class...> class Op, class... Args>
-using detected_or = detail::detector<Default, void, Op, Args...>;
+using detected_or = auimpl::detector<Default, void, Op, Args...>;
 
 template <class Default, template <class...> class Op, class... Args>
 using detected_or_t = typename detected_or<Default, Op, Args...>::type;
@@ -961,7 +961,7 @@ struct Hours;
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 template <typename PackT, typename T>
 struct PrependImpl;
@@ -1090,7 +1090,7 @@ template <typename T, template <class...> class Pack, typename H, typename... Ts
 struct DropAllImpl<T, Pack<H, Ts...>>
     : std::conditional<std::is_same<T, H>::value,
                        DropAll<T, Pack<Ts...>>,
-                       detail::Prepend<DropAll<T, Pack<Ts...>>, H>> {};
+                       auimpl::Prepend<DropAll<T, Pack<Ts...>>, H>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `FlattenAs` implementation.
@@ -1169,7 +1169,7 @@ struct PromotedTypeImpl : std::conditional_t<std::is_arithmetic<T>::value,
                                              PromotedArithmeticTypeImpl<T>,
                                              stdx::type_identity<T>> {};
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 // Make the version macros (`AU_VERSION`, etc.) available anywhere `config.hh` reaches --- which is
@@ -1216,15 +1216,15 @@ struct PromotedTypeImpl : std::conditional_t<std::is_arithmetic<T>::value,
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 //
 // The possible results of a probable prime test.
 //
 enum class PrimeResult {
-    COMPOSITE,
-    PROBABLY_PRIME,
-    BAD_INPUT,
+    kComposite,
+    kProbablyPrime,
+    kBadInput,
 };
 
 //
@@ -1252,14 +1252,14 @@ constexpr NumberDecomposition decompose(uint64_t n) {
 // Perform a Miller-Rabin primality test on `n` using base `a`.
 //
 // Preconditions: `n` is odd, and at least as big as `a + 2`.  Also, `2` is the smallest allowable
-// value for `a`.  We will return `BAD_INPUT` if these preconditions are violated.  Otherwise, we
-// will return `PROBABLY_PRIME` for all prime inputs, and also all composite inputs which are
-// pseudoprime to base `a`, returning `COMPOSITE` for all other inputs (which are definitely known
+// value for `a`.  We will return `kBadInput` if these preconditions are violated.  Otherwise, we
+// will return `kProbablyPrime` for all prime inputs, and also all composite inputs which are
+// pseudoprime to base `a`, returning `kComposite` for all other inputs (which are definitely known
 // to be composite).
 //
 constexpr PrimeResult miller_rabin(std::size_t a, uint64_t n) {
     if (a < 2u || n < a + 2u || n % 2u == 0u) {
-        return PrimeResult::BAD_INPUT;
+        return PrimeResult::kBadInput;
     }
 
     const auto params = decompose(n - 1u);
@@ -1268,17 +1268,17 @@ constexpr PrimeResult miller_rabin(std::size_t a, uint64_t n) {
 
     uint64_t x = pow_mod(a, d, n);
     if (x == 1u) {
-        return PrimeResult::PROBABLY_PRIME;
+        return PrimeResult::kProbablyPrime;
     }
 
     const auto minus_one = n - 1u;
     for (auto r = 0u; r < s; ++r) {
         if (x == minus_one) {
-            return PrimeResult::PROBABLY_PRIME;
+            return PrimeResult::kProbablyPrime;
         }
         x = mul_mod(x, x, n);
     }
-    return PrimeResult::COMPOSITE;
+    return PrimeResult::kComposite;
 }
 
 //
@@ -1487,11 +1487,11 @@ constexpr LucasSequenceElement find_strong_lucas_element(uint64_t i,
 //
 constexpr PrimeResult strong_lucas(uint64_t n) {
     if (n < 2u || n % 2u == 0u) {
-        return PrimeResult::BAD_INPUT;
+        return PrimeResult::kBadInput;
     }
 
     if (is_perfect_square(n)) {
-        return PrimeResult::COMPOSITE;
+        return PrimeResult::kComposite;
     }
 
     const auto D = find_first_D_with_jacobi_symbol_neg_one(n);
@@ -1502,49 +1502,49 @@ constexpr PrimeResult strong_lucas(uint64_t n) {
 
     auto element = find_strong_lucas_element(d, n, D);
     if (element.U == 0u) {
-        return PrimeResult::PROBABLY_PRIME;
+        return PrimeResult::kProbablyPrime;
     }
 
     for (std::size_t i = 0u; i < s; ++i) {
         if (element.V == 0u) {
-            return PrimeResult::PROBABLY_PRIME;
+            return PrimeResult::kProbablyPrime;
         }
         element = double_strong_lucas_index(element, n, D);
     }
 
-    return PrimeResult::COMPOSITE;
+    return PrimeResult::kComposite;
 }
 
 //
 // Perform the Baillie-PSW test for primality.
 //
-// Returns `BAD_INPUT` for any number less than 2, `COMPOSITE` for any larger number that is _known_
-// to be prime, and `PROBABLY_PRIME` for any larger number that is deemed "probably prime", which
-// includes all prime numbers.
+// Returns `kBadInput` for any number less than 2, `kComposite` for any larger number that is
+// _known_ to be composite, and `kProbablyPrime` for any larger number that is deemed "probably
+// prime", which includes all prime numbers.
 //
 // Actually, the Baillie-PSW test is known to be completely accurate for all 64-bit numbers;
-// therefore, since our input type is `uint64_t`, the output will be `PROBABLY_PRIME` if and only if
+// therefore, since our input type is `uint64_t`, the output will be `kProbablyPrime` if and only if
 // the input is prime.
 //
 constexpr PrimeResult baillie_psw(uint64_t n) {
     if (n < 2u) {
-        return PrimeResult::BAD_INPUT;
+        return PrimeResult::kBadInput;
     }
     if (n < 4u) {
-        return PrimeResult::PROBABLY_PRIME;
+        return PrimeResult::kProbablyPrime;
     }
     if (n % 2u == 0u) {
-        return PrimeResult::COMPOSITE;
+        return PrimeResult::kComposite;
     }
 
-    if (miller_rabin(2u, n) == PrimeResult::COMPOSITE) {
-        return PrimeResult::COMPOSITE;
+    if (miller_rabin(2u, n) == PrimeResult::kComposite) {
+        return PrimeResult::kComposite;
     }
 
     return strong_lucas(n);
 }
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -1759,19 +1759,19 @@ using FlatDedupedTypeList = typename FlatDedupedTypeListImpl<List, AsPack<List, 
 template <template <class...> class List, typename... Ts>
 using FlatDedupedTypeListT = FlatDedupedTypeList<List, Ts...>;
 
-namespace detail {
+namespace auimpl {
 // Express a base power in its simplest form (base alone if power is 1, or Pow if exp is integral).
 template <typename T>
 struct SimplifyBasePowersImpl;
 template <typename T>
 using SimplifyBasePowers = typename SimplifyBasePowersImpl<T>::type;
-}  // namespace detail
+}  // namespace auimpl
 
 // Compute the product between two power packs.
 template <template <class...> class Pack, typename... Ts>
 struct PackProductImpl;
 template <template <class...> class Pack, typename... Ts>
-using PackProduct = detail::SimplifyBasePowers<typename PackProductImpl<Pack, Ts...>::type>;
+using PackProduct = auimpl::SimplifyBasePowers<typename PackProductImpl<Pack, Ts...>::type>;
 
 // Compute a rational power of a pack.
 template <template <class...> class Pack, typename T, typename E>
@@ -1781,7 +1781,7 @@ template <template <class...> class Pack,
           std::intmax_t ExpNum,
           std::intmax_t ExpDen = 1>
 using PackPower =
-    detail::SimplifyBasePowers<typename PackPowerImpl<Pack, T, std::ratio<ExpNum, ExpDen>>::type>;
+    auimpl::SimplifyBasePowers<typename PackPowerImpl<Pack, T, std::ratio<ExpNum, ExpDen>>::type>;
 
 // Compute the inverse of a power pack.
 template <template <class...> class Pack, typename T>
@@ -1791,7 +1791,7 @@ using PackInverse = PackPower<Pack, T, -1>;
 template <template <class...> class Pack, typename T, typename U>
 using PackQuotient = PackProduct<Pack, T, PackInverse<Pack, U>>;
 
-namespace detail {
+namespace auimpl {
 // Pull out all of the elements in a Pack whose exponents are positive.
 template <typename T>
 struct NumeratorPartImpl;
@@ -1803,7 +1803,7 @@ template <typename T>
 struct DenominatorPartImpl;
 template <typename T>
 using DenominatorPart = typename DenominatorPartImpl<T>::type;
-}  // namespace detail
+}  // namespace auimpl
 
 // A validator for a pack of Base Powers.
 //
@@ -1846,7 +1846,7 @@ struct Dimension;
 template <typename... BPs>
 struct Magnitude;
 
-namespace detail {
+namespace auimpl {
 
 // The default dimension, `DimT<U>`, of a type `U`, is the `::Dim` typedef (or `void` if none).
 //
@@ -1868,7 +1868,7 @@ struct MagImpl : stdx::experimental::detected_or<void, MagMemberT, U> {};
 template <typename U>
 using MagT = typename MagImpl<U>::type;
 
-}  // namespace detail
+}  // namespace auimpl
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `Pow` implementation.
@@ -1876,8 +1876,8 @@ using MagT = typename MagImpl<U>::type;
 template <typename B, std::intmax_t N>
 struct Pow {
     // TODO(#40): Clean up relationship between Dim/Mag and Pow, if compile times are OK.
-    using Dim = PackPower<Dimension, AsPack<Dimension, detail::DimT<B>>, N>;
-    using Mag = PackPower<Magnitude, AsPack<Magnitude, detail::MagT<B>>, N>;
+    using Dim = PackPower<Dimension, AsPack<Dimension, auimpl::DimT<B>>, N>;
+    using Mag = PackPower<Magnitude, AsPack<Magnitude, auimpl::MagT<B>>, N>;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1887,8 +1887,8 @@ struct Pow {
 template <typename B, std::intmax_t N, std::intmax_t D>
 struct RatioPow {
     // TODO(#40): Clean up relationship between Dim/Mag and RatioPow, if compile times are OK.
-    using Dim = PackPower<Dimension, AsPack<Dimension, detail::DimT<B>>, N, D>;
-    using Mag = PackPower<Magnitude, AsPack<Magnitude, detail::MagT<B>>, N, D>;
+    using Dim = PackPower<Dimension, AsPack<Dimension, auimpl::DimT<B>>, N, D>;
+    using Mag = PackPower<Magnitude, AsPack<Magnitude, auimpl::MagT<B>>, N, D>;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1973,7 +1973,7 @@ struct LexicographicTotalOrdering<A, B, PrimaryOrdering, Tiebreakers...> :
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `InStandardPackOrder` implementation.
 
-namespace detail {
+namespace auimpl {
 // Helper: check that the lead bases are in order.
 template <typename T, typename U>
 struct LeadBasesInOrder;
@@ -1993,7 +1993,7 @@ struct TailsInStandardPackOrder;
 template <template <class...> class P, typename H1, typename... T1, typename H2, typename... T2>
 struct TailsInStandardPackOrder<P<H1, T1...>, P<H2, T2...>>
     : InStandardPackOrder<P<T1...>, P<T2...>> {};
-}  // namespace detail
+}  // namespace auimpl
 
 // Base case: left pack is null.
 template <template <class...> class P, typename... Ts>
@@ -2008,9 +2008,9 @@ template <template <class...> class P, typename H1, typename... T1, typename H2,
 struct InStandardPackOrder<P<H1, T1...>, P<H2, T2...>>
     : LexicographicTotalOrdering<P<H1, T1...>,
                                  P<H2, T2...>,
-                                 detail::LeadBasesInOrder,
-                                 detail::LeadExpsInOrder,
-                                 detail::TailsInStandardPackOrder> {};
+                                 auimpl::LeadBasesInOrder,
+                                 auimpl::LeadExpsInOrder,
+                                 auimpl::TailsInStandardPackOrder> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `InsertUsingOrderingFor` implementation.
@@ -2031,7 +2031,7 @@ struct InsertUsingOrderingForImpl<PackForOrdering, T, Pack<U, Us...>>
     : std::conditional<
           InOrderFor<PackForOrdering, T, U>::value,
           Pack<T, U, Us...>,
-          detail::Prepend<InsertUsingOrderingFor<PackForOrdering, T, Pack<Us...>>, U>> {};
+          auimpl::Prepend<InsertUsingOrderingFor<PackForOrdering, T, Pack<Us...>>, U>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `SortAs` implementation.
@@ -2088,7 +2088,7 @@ struct FlatDedupedTypeListImpl<List, List<T>, List<H, Ts...>> :
                            // If we're here, we know the candidate comes after the head.  So, try
                            // inserting it (recursively) in the tail, and then prepend the old Head
                            // (because we know it comes first).
-                           detail::Prepend<FlatDedupedTypeListT<List, List<T>, List<Ts...>>, H>>> {
+                           auimpl::Prepend<FlatDedupedTypeListT<List, List<T>, List<Ts...>>, H>>> {
 };
 
 // 2-ary recursive case, multi-element head: insert head of second element, and recurse.
@@ -2134,7 +2134,7 @@ struct PackProductImpl<Pack, Pack<>, Pack<T, Ts...>> : stdx::type_identity<Pack<
 template <template <class...> class Pack, typename T, typename... Ts>
 struct PackProductImpl<Pack, Pack<T, Ts...>, Pack<>> : stdx::type_identity<Pack<T, Ts...>> {};
 
-namespace detail {
+namespace auimpl {
 template <typename B, typename E1, typename E2>
 struct ComputeRationalPowerImpl {
     using E = std::ratio_add<E1, E2>;
@@ -2142,30 +2142,72 @@ struct ComputeRationalPowerImpl {
 };
 template <typename B, typename E1, typename E2>
 using ComputeRationalPower = typename ComputeRationalPowerImpl<B, E1, E2>::type;
-}  // namespace detail
+}  // namespace auimpl
 
 // 2-ary Recursive case: two non-null packs.
+//
+// We compute which case applies first, and only then instantiate the (single) recursive product we
+// need.  Using `std::conditional` directly would instantiate every branch's recursive product.
+namespace auimpl {
+template <int BaseH1CmpBaseH2, typename ExpH1SumExpH2, typename Pack1, typename Pack2>
+struct PackProductCase;
+
+// Case where H1's base unambiguously comes before H2's base.
+template <typename ExpSum,
+          template <typename...>
+          class P,
+          typename H1,
+          typename... T1,
+          typename H2,
+          typename... T2>
+struct PackProductCase<1, ExpSum, P<H1, T1...>, P<H2, T2...>>
+    : stdx::type_identity<Prepend<typename PackProductImpl<P, P<T1...>, P<H2, T2...>>::type, H1>> {
+};
+
+// Case where H2's base unambiguously comes before H1's base.
+template <typename ExpSum,
+          template <typename...>
+          class P,
+          typename H1,
+          typename... T1,
+          typename H2,
+          typename... T2>
+struct PackProductCase<-1, ExpSum, P<H1, T1...>, P<H2, T2...>>
+    : stdx::type_identity<Prepend<typename PackProductImpl<P, P<H1, T1...>, P<T2...>>::type, H2>> {
+};
+
+//
+// Cases below are where the bases have the same _position_.  Assume they really _are_ the same
+// (because `InOrderFor` will verify this if it uses `LexicographicTotalOrdering`), and add the
+// exponents.
+//
+
+// Case where the exponents add to a nonzero value, so combine the terms.
+template <typename ExpSum,
+          template <typename...>
+          class P,
+          typename H1,
+          typename... T1,
+          typename H2,
+          typename... T2>
+struct PackProductCase<0, ExpSum, P<H1, T1...>, P<H2, T2...>>
+    : stdx::type_identity<Prepend<typename PackProductImpl<P, P<T1...>, P<T2...>>::type,
+                                  ComputeRationalPower<Base<H1>, Exp<H1>, Exp<H2>>>> {};
+
+// Case where the exponents add to zero, so omit the term.
 template <template <class...> class P, typename H1, typename... T1, typename H2, typename... T2>
-struct PackProductImpl<P, P<H1, T1...>, P<H2, T2...>> :
+struct PackProductCase<0, std::ratio<0>, P<H1, T1...>, P<H2, T2...>>
+    : PackProductImpl<P, P<T1...>, P<T2...>> {};
+}  // namespace auimpl
 
-    // If the bases for H1 and H2 are in-order, prepend H1 to the product of the remainder.
-    std::conditional<
-        (InOrderFor<P, Base<H1>, Base<H2>>::value),
-        detail::Prepend<PackProduct<P, P<T1...>, P<H2, T2...>>, H1>,
-
-        // If the bases for H2 and H1 are in-order, prepend H2 to the product of the remainder.
-        std::conditional_t<
-            (InOrderFor<P, Base<H2>, Base<H1>>::value),
-            detail::Prepend<PackProduct<P, P<T2...>, P<H1, T1...>>, H2>,
-
-            // If the bases have the same position, assume they really _are_ the same (because
-            // InOrderFor will verify this if it uses LexicographicTotalOrdering), and add the
-            // exponents.  (If the exponents add to zero, omit the term.)
-            std::conditional_t<
-                (std::ratio_add<Exp<H1>, Exp<H2>>::num == 0),
-                PackProduct<P, P<T1...>, P<T2...>>,
-                detail::Prepend<PackProduct<P, P<T2...>, P<T1...>>,
-                                detail::ComputeRationalPower<Base<H1>, Exp<H1>, Exp<H2>>>>>> {};
+// Finally, implement the non-trivial 2-ary recursive case, by just calling the right helper.
+template <template <class...> class P, typename H1, typename... T1, typename H2, typename... T2>
+struct PackProductImpl<P, P<H1, T1...>, P<H2, T2...>>
+    : auimpl::PackProductCase<(InOrderFor<P, Base<H1>, Base<H2>>::value -
+                               InOrderFor<P, Base<H2>, Base<H1>>::value),
+                              std::ratio_add<Exp<H1>, Exp<H2>>,
+                              P<H1, T1...>,
+                              P<H2, T2...>> {};
 
 // N-ary case, N > 2: recurse.
 template <template <class...> class P,
@@ -2179,7 +2221,7 @@ struct PackProductImpl<P, P<T1s...>, P<T2s...>, P<T3s...>, Ps...>
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `PackPower` implementation.
 
-namespace detail {
+namespace auimpl {
 template <typename T, typename E>
 using MultiplyExpFor = std::ratio_multiply<Exp<T>, E>;
 }
@@ -2189,22 +2231,22 @@ struct PackPowerImpl<P, P<Ts...>, E>
     : std::conditional<(E::num == 0),
                        P<>,
                        P<RatioPow<Base<Ts>,
-                                  detail::MultiplyExpFor<Ts, E>::num,
-                                  detail::MultiplyExpFor<Ts, E>::den>...>> {};
+                                  auimpl::MultiplyExpFor<Ts, E>::num,
+                                  auimpl::MultiplyExpFor<Ts, E>::den>...>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `IsValidPack` implementation.
 
-namespace detail {
+namespace auimpl {
 template <template <class...> class Pack, typename T>
 struct IsPackOf : std::false_type {};
 
 template <template <class...> class Pack, typename... Ts>
 struct IsPackOf<Pack, Pack<Ts...>> : std::true_type {};
-}  // namespace detail
+}  // namespace auimpl
 
 template <template <class...> class Pack, typename T>
-struct IsValidPack : stdx::conjunction<detail::IsPackOf<Pack, T>,
+struct IsValidPack : stdx::conjunction<auimpl::IsPackOf<Pack, T>,
                                        AreBasesInOrder<Pack, T>,
                                        AreAllPowersNonzero<Pack, T>> {};
 
@@ -2221,7 +2263,7 @@ template <template <class...> class Pack, typename T1, typename T2, typename... 
 struct AreElementsInOrder<Pack, Pack<T1, T2, Ts...>>
     : stdx::conjunction<InOrderFor<Pack, T1, T2>, AreElementsInOrder<Pack, Pack<T2, Ts...>>> {};
 
-namespace detail {
+namespace auimpl {
 
 constexpr bool all_true() { return true; }
 
@@ -2238,7 +2280,7 @@ constexpr bool all_true(Predicates &&...values) {
 
     return true;
 }
-}  // namespace detail
+}  // namespace auimpl
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `AreBasesInOrder` implementation.
@@ -2251,12 +2293,12 @@ struct AreBasesInOrder<Pack, Pack<Ts...>> : AreElementsInOrder<Pack, Pack<Base<T
 
 template <template <class...> class Pack, typename... Ts>
 struct AreAllPowersNonzero<Pack, Pack<Ts...>>
-    : stdx::bool_constant<detail::all_true((Exp<Ts>::num != 0)...)> {};
+    : stdx::bool_constant<auimpl::all_true((Exp<Ts>::num != 0)...)> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `SimplifyBasePowers` implementation.
 
-namespace detail {
+namespace auimpl {
 // To simplify an individual base power, by default, do nothing.
 template <typename T>
 struct SimplifyBasePowerImpl : stdx::type_identity<T> {};
@@ -2278,12 +2320,12 @@ struct SimplifyBasePowerImpl<RatioPow<B, N, D>>
 template <template <class...> class Pack, typename... BPs>
 struct SimplifyBasePowersImpl<Pack<BPs...>> : stdx::type_identity<Pack<SimplifyBasePower<BPs>...>> {
 };
-}  // namespace detail
+}  // namespace auimpl
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `NumeratorPart` and `DenominatorPart` implementation.
 
-namespace detail {
+namespace auimpl {
 template <typename BP>
 struct IsInNumerator : stdx::bool_constant<(Exp<BP>::num > 0)> {};
 
@@ -2302,7 +2344,7 @@ struct PullOutMatchingPowers<Pred, Pack<>> : stdx::type_identity<Pack<>> {};
 template <template <class> class Pred, template <class...> class Pack, typename H, typename... Ts>
 struct PullOutMatchingPowers<Pred, Pack<H, Ts...>>
     : std::conditional<(Pred<H>::value),
-                       detail::Prepend<typename PullOutMatchingPowers<Pred, Pack<Ts...>>::type, H>,
+                       auimpl::Prepend<typename PullOutMatchingPowers<Pred, Pack<Ts...>>::type, H>,
                        typename PullOutMatchingPowers<Pred, Pack<Ts...>>::type> {};
 
 template <typename T>
@@ -2313,7 +2355,7 @@ struct DenominatorPartImpl<Pack<Ts...>>
     : stdx::type_identity<
           PackInverse<Pack, typename PullOutMatchingPowers<IsInDenominator, Pack<Ts...>>::type>> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 }  // namespace au
 
@@ -2474,7 +2516,7 @@ struct identity {
 // say, `std::less<void>::operator()`, but work correctly with our alternatives.
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 // These tag types act as a kind of "compile time enum".
 struct CompareBuiltInIntegers {};
@@ -2634,7 +2676,7 @@ struct Minus {
 };
 constexpr auto minus = Minus{};
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -2705,14 +2747,14 @@ struct ValueOfZero {
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 // Check whether a number is prime.
 constexpr bool is_prime(std::uintmax_t n) {
     static_assert(sizeof(std::uintmax_t) <= sizeof(std::uint64_t),
                   "Baillie-PSW only strictly guaranteed for 64-bit numbers");
 
-    return baillie_psw(n) == PrimeResult::PROBABLY_PRIME;
+    return baillie_psw(n) == PrimeResult::kProbablyPrime;
 }
 
 // Compute the next step for Pollard's rho algorithm factoring `n`, with parameter `t`.
@@ -2879,7 +2921,7 @@ constexpr T int_pow(T base, std::uintmax_t exp) {
     return square(int_pow(base, exp / 2u));
 }
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -3003,7 +3045,7 @@ AU_DEVICE_FUNC constexpr T get_value(Zero) {
 // A base type for prime numbers.
 template <std::uintmax_t N>
 struct Prime {
-    static_assert(detail::is_prime(N), "Prime<N> requires that N is prime");
+    static_assert(auimpl::is_prime(N), "Prime<N> requires that N is prime");
 
     static AU_DEVICE_FUNC constexpr std::uintmax_t value() { return N; }
 };
@@ -3024,7 +3066,7 @@ struct Pi {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Define the lexicographic ordering of bases for Magnitude.
 
-namespace detail {
+namespace auimpl {
 template <typename T, typename U>
 struct OrderByValue : stdx::bool_constant<(T::value() < U::value())> {};
 
@@ -3036,10 +3078,10 @@ struct OrderByValue<T, Negative> : std::false_type {};
 
 template <>
 struct OrderByValue<Negative, Negative> : std::false_type {};
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename A, typename B>
-struct InOrderFor<Magnitude, A, B> : LexicographicTotalOrdering<A, B, detail::OrderByValue> {};
+struct InOrderFor<Magnitude, A, B> : LexicographicTotalOrdering<A, B, auimpl::OrderByValue> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Type trait based interface for Magnitude.
@@ -3095,7 +3137,7 @@ struct IsInteger : std::is_same<MagT, IntegerPart<MagT>> {};
 // 64-bit integer.  We have decided to provide these operations for _this subset only_, as it
 // satisfies many practical use cases.
 
-namespace detail {
+namespace auimpl {
 template <typename MagT>
 struct IsMagnitudeU64RationalCompatibleHelper {
     static constexpr bool is_rational() { return IsRational<MagT>::value; }
@@ -3129,7 +3171,7 @@ struct AssertMagnitudeU64RationalCompatible {
     static_assert(Check::numerator_fits(), "Mag numerator too large to fit in uint64_t");
     static_assert(Check::denominator_fits(), "Mag denominator too large to fit in uint64_t");
 };
-}  // namespace detail
+}  // namespace auimpl
 
 // The "common magnitude" of two Magnitudes is the largest Magnitude that evenly divides both.
 //
@@ -3219,7 +3261,7 @@ AU_DEVICE_FUNC constexpr auto operator!=(Magnitude<BPs...>, Zero) {
     return true;
 }
 
-namespace detail {
+namespace auimpl {
 
 // Compare absolute values of two magnitudes.
 //
@@ -3237,7 +3279,7 @@ AU_DEVICE_FUNC constexpr int compare_absolute_magnitudes(M1, M2) {
     return (lhs > rhs) - (lhs < rhs);
 }
 
-}  // namespace detail
+}  // namespace auimpl
 
 // Comparison operators for Magnitude types.
 //
@@ -3254,7 +3296,7 @@ AU_DEVICE_FUNC constexpr bool operator<(Magnitude<BP1s...> m1, Magnitude<BP2s...
         return false;
     }
 
-    constexpr int abs_cmp = detail::compare_absolute_magnitudes(m1, m2);
+    constexpr int abs_cmp = auimpl::compare_absolute_magnitudes(m1, m2);
     return m1_positive ? (abs_cmp < 0) : (abs_cmp > 0);
 }
 
@@ -3342,7 +3384,7 @@ AU_DEVICE_FUNC constexpr auto operator<=>(Magnitude<BPs...> m, Zero) {
 template <typename... BPs>
 AU_DEVICE_FUNC constexpr auto mag_trunc(Magnitude<BPs...> m) {
     using AbsMag = Abs<Magnitude<BPs...>>;
-    (void)detail::AssertMagnitudeU64RationalCompatible<AbsMag>{};
+    (void)auimpl::AssertMagnitudeU64RationalCompatible<AbsMag>{};
 
     constexpr auto abs_quotient = get_value<std::uint64_t>(Numerator<AbsMag>{}) /
                                   get_value<std::uint64_t>(Denominator<AbsMag>{});
@@ -3519,7 +3561,7 @@ using ScalarOf = typename ScalarOfTrait<T>::type;
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `mag<N>()` implementation.
 
-namespace detail {
+namespace auimpl {
 
 // Helper to perform prime factorization.
 template <std::uintmax_t N>
@@ -3551,17 +3593,17 @@ struct MagOrZeroImpl<0u> : stdx::type_identity<Zero> {};
 template <std::uintmax_t N>
 using MagOrZero = typename MagOrZeroImpl<N>::type;
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <std::uintmax_t N>
 AU_DEVICE_FUNC constexpr auto mag() {
-    return detail::MagOrZero<N>{};
+    return auimpl::MagOrZero<N>{};
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // User-defined literal for magnitude.
 
-namespace detail {
+namespace auimpl {
 
 // The value of `c` as a digit in any base up to 16, or -1 if `c` is not a hexadecimal digit.
 constexpr int digit_value(char c) {
@@ -3763,15 +3805,15 @@ constexpr bool all_valid_literal_chars() {
     return num_exponent_digits > 0u;
 }
 
-}  // namespace detail
+}  // namespace auimpl
 
 namespace au_literals {
 template <char... Cs>
 AU_DEVICE_FUNC constexpr auto operator""_mag() {
-    static_assert(detail::all_valid_literal_chars<detail::literal_base<Cs...>(), Cs...>(),
+    static_assert(auimpl::all_valid_literal_chars<auimpl::literal_base<Cs...>(), Cs...>(),
                   "operator\"\"_mag must be called with the characters of a valid integer or "
                   "floating point literal");
-    return detail::MagLiteralParser<detail::literal_base<Cs...>(), Cs...>::value();
+    return auimpl::MagLiteralParser<auimpl::literal_base<Cs...>(), Cs...>::value();
 }
 }  // namespace au_literals
 
@@ -3827,21 +3869,21 @@ struct NumeratorImpl<Magnitude<BPs...>>
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `get_value<T>(Magnitude)` implementation.
 
-namespace detail {
+namespace auimpl {
 
 enum class MagRepresentationOutcome {
-    OK,
-    ERR_NON_INTEGER_IN_INTEGER_TYPE,
-    ERR_NEGATIVE_NUMBER_IN_UNSIGNED_TYPE,
-    ERR_INVALID_ROOT,
-    ERR_CANNOT_FIT,
+    kOk,
+    kErrNonIntegerInIntegerType,
+    kErrNegativeNumberInUnsignedType,
+    kErrInvalidRoot,
+    kErrCannotFit,
 };
 
 template <typename T>
 struct MagRepresentationOrError {
     MagRepresentationOutcome outcome;
 
-    // Only valid/meaningful if `outcome` is `OK`.
+    // Only valid/meaningful if `outcome` is `kOk`.
     T value = {0};
 };
 
@@ -3858,11 +3900,11 @@ using Widen = std::conditional_t<
 
 template <typename T>
 AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> checked_int_pow(T base, std::uintmax_t exp) {
-    MagRepresentationOrError<T> result = {MagRepresentationOutcome::OK, T{1}};
+    MagRepresentationOrError<T> result = {MagRepresentationOutcome::kOk, T{1}};
     while (exp > 0u) {
         if (exp % 2u == 1u) {
             if (base > std::numeric_limits<T>::max() / result.value) {
-                return MagRepresentationOrError<T>{MagRepresentationOutcome::ERR_CANNOT_FIT};
+                return MagRepresentationOrError<T>{MagRepresentationOutcome::kErrCannotFit};
             }
             result.value *= base;
         }
@@ -3872,7 +3914,7 @@ AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> checked_int_pow(T base, std
         if (base > std::numeric_limits<T>::max() / base) {
             return (exp == 0u)
                        ? result
-                       : MagRepresentationOrError<T>{MagRepresentationOutcome::ERR_CANNOT_FIT};
+                       : MagRepresentationOrError<T>{MagRepresentationOutcome::kErrCannotFit};
         }
         base *= base;
     }
@@ -3892,7 +3934,7 @@ struct NontrivialRootForInt {
         // because all inputs are products of rational powers of basis numbers.  If the result were
         // an integer, then this would be made from rational powers of primes, and those rational
         // exponents would have been converted to lowest terms already.
-        return {MagRepresentationOutcome::ERR_NON_INTEGER_IN_INTEGER_TYPE};
+        return {MagRepresentationOutcome::kErrNonIntegerInIntegerType};
     }
 };
 
@@ -3909,17 +3951,17 @@ template <typename T>
 AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> root(T x, std::uintmax_t n) {
     // The "zeroth root" would be mathematically undefined.
     if (n == 0) {
-        return {MagRepresentationOutcome::ERR_INVALID_ROOT};
+        return {MagRepresentationOutcome::kErrInvalidRoot};
     }
 
     // The "first root" is trivial.
     if (n == 1) {
-        return {MagRepresentationOutcome::OK, x};
+        return {MagRepresentationOutcome::kOk, x};
     }
 
     // Handle special cases of zero and one.
     if (x == 0 || x == 1) {
-        return {MagRepresentationOutcome::OK, x};
+        return {MagRepresentationOutcome::kOk, x};
     }
 
     return NontrivialRootImpl<T, IsKnownToBeInteger<T>::value>{}(x, n);
@@ -3931,24 +3973,24 @@ struct GeneralNontrivialRoot {
         // Handle negative numbers: only odd roots are allowed.
         if (x < 0) {
             if (n % 2 == 0) {
-                return {MagRepresentationOutcome::ERR_INVALID_ROOT};
+                return {MagRepresentationOutcome::kErrInvalidRoot};
             }
 
             const auto negative_result = root(-x, n);
-            if (negative_result.outcome != MagRepresentationOutcome::OK) {
+            if (negative_result.outcome != MagRepresentationOutcome::kOk) {
                 return {negative_result.outcome};
             }
 
-            return {MagRepresentationOutcome::OK, static_cast<T>(-negative_result.value)};
+            return {MagRepresentationOutcome::kOk, static_cast<T>(-negative_result.value)};
         }
 
         // Handle numbers bewtween 0 and 1.
         if (x < 1) {
             const auto inverse_result = root(T{1} / x, n);
-            if (inverse_result.outcome != MagRepresentationOutcome::OK) {
+            if (inverse_result.outcome != MagRepresentationOutcome::kOk) {
                 return {inverse_result.outcome};
             }
-            return {MagRepresentationOutcome::OK, static_cast<T>(T{1} / inverse_result.value)};
+            return {MagRepresentationOutcome::kOk, static_cast<T>(T{1} / inverse_result.value)};
         }
 
         //
@@ -3972,13 +4014,13 @@ struct GeneralNontrivialRoot {
 
             auto result = checked_int_pow(mid, n);
 
-            if (result.outcome != MagRepresentationOutcome::OK) {
+            if (result.outcome != MagRepresentationOutcome::kOk) {
                 return {result.outcome};
             }
 
             // Early return if we get lucky with an exact answer.
             if (result.value == x) {
-                return {MagRepresentationOutcome::OK, static_cast<T>(mid)};
+                return {MagRepresentationOutcome::kOk, static_cast<T>(mid)};
             }
 
             // Check for stagnation.
@@ -3997,10 +4039,10 @@ struct GeneralNontrivialRoot {
         // Pick whichever one gets closer to the target.
         const auto lo_diff = x - checked_int_pow(lo, n).value;
         const auto hi_diff = checked_int_pow(hi, n).value - x;
-        return {MagRepresentationOutcome::OK, static_cast<T>(lo_diff < hi_diff ? lo : hi)};
+        return {MagRepresentationOutcome::kOk, static_cast<T>(lo_diff < hi_diff ? lo : hi)};
     }
 };
-enum class SignOfExponent { POSITIVE_SIGN, NEGATIVE_SIGN };
+enum class SignOfExponent { kPositiveSign, kNegativeSign };
 
 template <typename T, std::uintmax_t N, std::uintmax_t D, typename B, SignOfExponent>
 struct BasePowerValueImpl;
@@ -4011,30 +4053,30 @@ AU_DEVICE_FUNC constexpr MagRepresentationOrError<Widen<T>> base_power_value(B b
                               static_cast<std::uintmax_t>(N < 0 ? -N : N),
                               D,
                               B,
-                              (N < 0 ? SignOfExponent::NEGATIVE_SIGN
-                                     : SignOfExponent::POSITIVE_SIGN)>{}(base);
+                              (N < 0 ? SignOfExponent::kNegativeSign
+                                     : SignOfExponent::kPositiveSign)>{}(base);
 }
 
 template <typename T, std::uintmax_t N, std::uintmax_t D, typename B>
-struct BasePowerValueImpl<T, N, D, B, SignOfExponent::NEGATIVE_SIGN> {
+struct BasePowerValueImpl<T, N, D, B, SignOfExponent::kNegativeSign> {
     AU_DEVICE_FUNC constexpr MagRepresentationOrError<Widen<T>> operator()(B base) const {
         const auto inverse_result =
-            BasePowerValueImpl<T, N, D, B, SignOfExponent::POSITIVE_SIGN>{}(base);
-        if (inverse_result.outcome != MagRepresentationOutcome::OK) {
+            BasePowerValueImpl<T, N, D, B, SignOfExponent::kPositiveSign>{}(base);
+        if (inverse_result.outcome != MagRepresentationOutcome::kOk) {
             return inverse_result;
         }
         return {
-            MagRepresentationOutcome::OK,
+            MagRepresentationOutcome::kOk,
             Widen<T>{1} / inverse_result.value,
         };
     }
 };
 
 template <typename T, std::uintmax_t N, std::uintmax_t D, typename B>
-struct BasePowerValueImpl<T, N, D, B, SignOfExponent::POSITIVE_SIGN> {
+struct BasePowerValueImpl<T, N, D, B, SignOfExponent::kPositiveSign> {
     AU_DEVICE_FUNC constexpr MagRepresentationOrError<Widen<T>> operator()(B base) const {
         const auto power_result = checked_int_pow(static_cast<Widen<T>>(base), N);
-        if (power_result.outcome != MagRepresentationOutcome::OK) {
+        if (power_result.outcome != MagRepresentationOutcome::kOk) {
             return {power_result.outcome};
         }
         return (D > 1) ? root(power_result.value, D) : power_result;
@@ -4045,7 +4087,7 @@ template <typename T, std::size_t N>
 AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> product(
     const MagRepresentationOrError<T> (&values)[N]) {
     for (const auto &x : values) {
-        if (x.outcome != MagRepresentationOutcome::OK) {
+        if (x.outcome != MagRepresentationOutcome::kOk) {
             return x;
         }
     }
@@ -4053,11 +4095,11 @@ AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> product(
     T result{1};
     for (const auto &x : values) {
         if ((x.value > 1) && (result > std::numeric_limits<T>::max() / x.value)) {
-            return {MagRepresentationOutcome::ERR_CANNOT_FIT};
+            return {MagRepresentationOutcome::kErrCannotFit};
         }
         result *= x.value;
     }
-    return {MagRepresentationOutcome::OK, result};
+    return {MagRepresentationOutcome::kOk, result};
 }
 
 template <std::size_t N>
@@ -4131,17 +4173,17 @@ struct FirstValidTrait<T, First, Rest...>
                               T,
                               Rest...> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 // ScalarOf: default implementation uses FirstValidTrait to short-circuit through probes.
 template <typename T, typename Enable>
-struct ScalarOfTrait : detail::FirstValidTrait<T,
-                                               detail::ScalarForArithmetic,
-                                               detail::ScalarForScalarMember,
-                                               detail::ScalarForValueType,
-                                               detail::ScalarForRealMember> {};
+struct ScalarOfTrait : auimpl::FirstValidTrait<T,
+                                               auimpl::ScalarForArithmetic,
+                                               auimpl::ScalarForScalarMember,
+                                               auimpl::ScalarForValueType,
+                                               auimpl::ScalarForRealMember> {};
 
-namespace detail {
+namespace auimpl {
 
 // RealPart<T>: prefers ScalarOf<T> if available, falls back to T itself.
 template <typename T>
@@ -4178,7 +4220,7 @@ AU_DEVICE_FUNC constexpr bool safe_to_cast_to(InputT x) {
 template <typename T, typename MagT>
 struct GetValueResultImplForNonIntegerInIntegralType {
     AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> operator()() {
-        return {MagRepresentationOutcome::ERR_NON_INTEGER_IN_INTEGER_TYPE};
+        return {MagRepresentationOutcome::kErrNonIntegerInIntegerType};
     }
 };
 
@@ -4193,12 +4235,12 @@ struct GetValueResultImplForDefaultCase<T, Magnitude<BPs...>> {
                               Exp<BPs>::num,
                               static_cast<std::uintmax_t>(Exp<BPs>::den)>(Base<BPs>::value())...});
 
-        constexpr bool will_fit = widened_result.outcome == MagRepresentationOutcome::OK &&
+        constexpr bool will_fit = widened_result.outcome == MagRepresentationOutcome::kOk &&
                                   safe_to_cast_to<T>(widened_result.value);
 
-        return will_fit ? MagRepresentationOrError<T>{MagRepresentationOutcome::OK,
+        return will_fit ? MagRepresentationOrError<T>{MagRepresentationOutcome::kOk,
                                                       static_cast<T>(widened_result.value)}
-                        : MagRepresentationOrError<T>{MagRepresentationOutcome::ERR_CANNOT_FIT};
+                        : MagRepresentationOrError<T>{MagRepresentationOutcome::kErrCannotFit};
     }
 };
 
@@ -4218,7 +4260,7 @@ AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> get_value_result(Magnitude<
 // This simple overload avoids edge cases with creating and passing zero-sized arrays.
 template <typename T>
 AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> get_value_result(Magnitude<>) {
-    return {MagRepresentationOutcome::OK, static_cast<T>(1)};
+    return {MagRepresentationOutcome::kOk, static_cast<T>(1)};
 }
 
 template <typename T, typename MagT, bool IsCandidate>
@@ -4240,51 +4282,50 @@ template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr MagRepresentationOrError<T> get_value_result(
     Magnitude<Negative, BPs...> m) {
     if (std::is_unsigned<T>::value) {
-        return {MagRepresentationOutcome::ERR_NEGATIVE_NUMBER_IN_UNSIGNED_TYPE};
+        return {MagRepresentationOutcome::kErrNegativeNumberInUnsignedType};
     }
 
     if (is_exactly_lowest_of_signed_integral<T>(m)) {
-        return {MagRepresentationOutcome::OK, std::numeric_limits<T>::lowest()};
+        return {MagRepresentationOutcome::kOk, std::numeric_limits<T>::lowest()};
     }
 
     const auto result = get_value_result<T>(Magnitude<BPs...>{});
-    if (result.outcome != MagRepresentationOutcome::OK) {
+    if (result.outcome != MagRepresentationOutcome::kOk) {
         return result;
     }
-    return {MagRepresentationOutcome::OK, static_cast<T>(-result.value)};
+    return {MagRepresentationOutcome::kOk, static_cast<T>(-result.value)};
 }
 
 // Instantiating `ErrorForMagRepOutcome<M>` produces exactly one `static_assert` failure when `M` is
-// not `OK`, whose error message describes `M`.
+// not `kOk`, whose error message describes `M`.
 template <MagRepresentationOutcome Actual, MagRepresentationOutcome Expected>
 struct ErrorForMagRepOutcomeImpl {
     // Default in case we forget to cover an enum value.
     static_assert(Actual == Expected, "Unknown error occurred");
 };
 template <MagRepresentationOutcome Actual>
-using ErrorForMagRepOutcome = ErrorForMagRepOutcomeImpl<Actual, MagRepresentationOutcome::OK>;
+using ErrorForMagRepOutcome = ErrorForMagRepOutcomeImpl<Actual, MagRepresentationOutcome::kOk>;
 
 // Specializations for each error type below.
 template <MagRepresentationOutcome Expected>
-struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::ERR_NON_INTEGER_IN_INTEGER_TYPE,
-                                 Expected> {
-    static_assert(Expected == MagRepresentationOutcome::ERR_NON_INTEGER_IN_INTEGER_TYPE,
+struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::kErrNonIntegerInIntegerType, Expected> {
+    static_assert(Expected == MagRepresentationOutcome::kErrNonIntegerInIntegerType,
                   "Cannot represent non-integer in integral destination type");
 };
 template <MagRepresentationOutcome Expected>
-struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::ERR_NEGATIVE_NUMBER_IN_UNSIGNED_TYPE,
+struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::kErrNegativeNumberInUnsignedType,
                                  Expected> {
-    static_assert(Expected == MagRepresentationOutcome::ERR_NEGATIVE_NUMBER_IN_UNSIGNED_TYPE,
+    static_assert(Expected == MagRepresentationOutcome::kErrNegativeNumberInUnsignedType,
                   "Cannot represent negative number in unsigned destination type");
 };
 template <MagRepresentationOutcome Expected>
-struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::ERR_INVALID_ROOT, Expected> {
-    static_assert(Expected == MagRepresentationOutcome::ERR_INVALID_ROOT,
+struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::kErrInvalidRoot, Expected> {
+    static_assert(Expected == MagRepresentationOutcome::kErrInvalidRoot,
                   "Could not compute root for rational power of base");
 };
 template <MagRepresentationOutcome Expected>
-struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::ERR_CANNOT_FIT, Expected> {
-    static_assert(Expected == MagRepresentationOutcome::ERR_CANNOT_FIT,
+struct ErrorForMagRepOutcomeImpl<MagRepresentationOutcome::kErrCannotFit, Expected> {
+    static_assert(Expected == MagRepresentationOutcome::kErrCannotFit,
                   "Value outside range of destination type");
 };
 
@@ -4295,18 +4336,18 @@ AU_DEVICE_FUNC constexpr T checked_value(ErrorType, T x) {
     return x;
 }
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr bool representable_in(Magnitude<BPs...> m) {
-    using namespace detail;
+    using namespace auimpl;
 
-    return get_value_result<T>(m).outcome == MagRepresentationOutcome::OK;
+    return get_value_result<T>(m).outcome == MagRepresentationOutcome::kOk;
 }
 
 template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr T get_value(Magnitude<BPs...> m) {
-    using namespace detail;
+    using namespace auimpl;
 
     constexpr auto result = get_value_result<T>(m);
     return checked_value(ErrorForMagRepOutcome<result.outcome>{}, result.value);
@@ -4315,11 +4356,11 @@ AU_DEVICE_FUNC constexpr T get_value(Magnitude<BPs...> m) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `MagnitudeLabel` implementation.
 
-namespace detail {
+namespace auimpl {
 enum class MagLabelCategory {
-    INTEGER,
-    RATIONAL,
-    UNSUPPORTED,
+    kInteger,
+    kRational,
+    kUnsupported,
 };
 
 template <typename... BPs>
@@ -4327,11 +4368,11 @@ constexpr MagLabelCategory categorize_mag_label(Magnitude<BPs...> m) {
     // This unsightly "nested ternary" approach makes this entire function into --- _technically_
     // --- a one-liner, which appeases the Green Hills compiler.
     return IsInteger<Magnitude<BPs...>>::value
-               ? (get_value_result<std::uintmax_t>(m).outcome == MagRepresentationOutcome::OK
-                      ? MagLabelCategory::INTEGER
-                      : MagLabelCategory::UNSUPPORTED)
-               : (IsRational<Magnitude<BPs...>>::value ? MagLabelCategory::RATIONAL
-                                                       : MagLabelCategory::UNSUPPORTED);
+               ? (get_value_result<std::uintmax_t>(m).outcome == MagRepresentationOutcome::kOk
+                      ? MagLabelCategory::kInteger
+                      : MagLabelCategory::kUnsupported)
+               : (IsRational<Magnitude<BPs...>>::value ? MagLabelCategory::kRational
+                                                       : MagLabelCategory::kUnsupported);
 }
 
 template <typename MagT, MagLabelCategory Category>
@@ -4346,15 +4387,15 @@ template <typename MagT, MagLabelCategory Category>
 constexpr const bool MagnitudeLabelImplementation<MagT, Category>::has_exposed_slash;
 
 template <typename MagT>
-struct MagnitudeLabelImplementation<MagT, MagLabelCategory::INTEGER>
-    : detail::UIToA<get_value<std::uintmax_t>(MagT{})> {
+struct MagnitudeLabelImplementation<MagT, MagLabelCategory::kInteger>
+    : auimpl::UIToA<get_value<std::uintmax_t>(MagT{})> {
     static constexpr const bool has_exposed_slash = false;
 };
 template <typename MagT>
 constexpr const bool
-    MagnitudeLabelImplementation<MagT, MagLabelCategory::INTEGER>::has_exposed_slash;
+    MagnitudeLabelImplementation<MagT, MagLabelCategory::kInteger>::has_exposed_slash;
 
-// Analogous to `detail::ExtendedLabel`, but for magnitudes.
+// Analogous to `auimpl::ExtendedLabel`, but for magnitudes.
 //
 // This makes it easier to name the exact type for compound labels.
 template <std::size_t ExtensionStrlen, typename... Mags>
@@ -4362,7 +4403,7 @@ using ExtendedMagLabel =
     StringConstant<concatenate(MagnitudeLabel<Mags>::value...).size() + ExtensionStrlen>;
 
 template <typename MagT>
-struct MagnitudeLabelImplementation<MagT, MagLabelCategory::RATIONAL> {
+struct MagnitudeLabelImplementation<MagT, MagLabelCategory::kRational> {
     using LabelT = ExtendedMagLabel<3u, Numerator<MagT>, Denominator<MagT>>;
     static constexpr LabelT value = join_by(
         " / ", MagnitudeLabel<Numerator<MagT>>::value, MagnitudeLabel<Denominator<MagT>>::value);
@@ -4370,26 +4411,26 @@ struct MagnitudeLabelImplementation<MagT, MagLabelCategory::RATIONAL> {
     static constexpr const bool has_exposed_slash = true;
 };
 template <typename MagT>
-constexpr typename MagnitudeLabelImplementation<MagT, MagLabelCategory::RATIONAL>::LabelT
-    MagnitudeLabelImplementation<MagT, MagLabelCategory::RATIONAL>::value;
+constexpr typename MagnitudeLabelImplementation<MagT, MagLabelCategory::kRational>::LabelT
+    MagnitudeLabelImplementation<MagT, MagLabelCategory::kRational>::value;
 template <typename MagT>
 constexpr const bool
-    MagnitudeLabelImplementation<MagT, MagLabelCategory::RATIONAL>::has_exposed_slash;
+    MagnitudeLabelImplementation<MagT, MagLabelCategory::kRational>::has_exposed_slash;
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename... BPs>
 struct MagnitudeLabel<Magnitude<BPs...>>
-    : detail::MagnitudeLabelImplementation<Magnitude<BPs...>,
-                                           detail::categorize_mag_label(Magnitude<BPs...>{})> {};
+    : auimpl::MagnitudeLabelImplementation<Magnitude<BPs...>,
+                                           auimpl::categorize_mag_label(Magnitude<BPs...>{})> {};
 
 template <typename... BPs>
 struct MagnitudeLabel<Magnitude<Negative, BPs...>> :
     // Inherit for "has exposed slash".
     MagnitudeLabel<Magnitude<BPs...>> {
-    using LabelT = detail::ExtendedMagLabel<1u, Magnitude<BPs...>>;
+    using LabelT = auimpl::ExtendedMagLabel<1u, Magnitude<BPs...>>;
     static constexpr LabelT value =
-        detail::concatenate("-", MagnitudeLabel<Magnitude<BPs...>>::value);
+        auimpl::concatenate("-", MagnitudeLabel<Magnitude<BPs...>>::value);
 };
 template <typename... BPs>
 constexpr typename MagnitudeLabel<Magnitude<Negative, BPs...>>::LabelT
@@ -4397,13 +4438,13 @@ constexpr typename MagnitudeLabel<Magnitude<Negative, BPs...>>::LabelT
 
 template <typename MagT>
 constexpr const auto &mag_label(MagT) {
-    return detail::as_char_array(MagnitudeLabel<MagT>::value);
+    return auimpl::as_char_array(MagnitudeLabel<MagT>::value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `CommonMagnitude` implementation.
 
-namespace detail {
+namespace auimpl {
 // Helper: prepend a base power, but only if the Exp is negative.
 template <typename BP, typename MagT>
 struct PrependIfExpNegativeImpl;
@@ -4416,7 +4457,7 @@ struct PrependIfExpNegativeImpl<BP, Magnitude<Ts...>>
 // Remove all positive powers from M.
 template <typename M>
 using NegativePowers = MagQuotient<M, NumeratorPart<M>>;
-}  // namespace detail
+}  // namespace auimpl
 
 // 1-ary case: identity.
 template <typename M>
@@ -4429,12 +4470,12 @@ struct CommonMagnitudeImpl<Magnitude<>, Magnitude<>> : stdx::type_identity<Magni
 // 2-ary base case: only left Magnitude is null.
 template <typename Head, typename... Tail>
 struct CommonMagnitudeImpl<Magnitude<>, Magnitude<Head, Tail...>>
-    : stdx::type_identity<detail::NegativePowers<Magnitude<Head, Tail...>>> {};
+    : stdx::type_identity<auimpl::NegativePowers<Magnitude<Head, Tail...>>> {};
 
 // 2-ary base case: only right Magnitude is null.
 template <typename Head, typename... Tail>
 struct CommonMagnitudeImpl<Magnitude<Head, Tail...>, Magnitude<>>
-    : stdx::type_identity<detail::NegativePowers<Magnitude<Head, Tail...>>> {};
+    : stdx::type_identity<auimpl::NegativePowers<Magnitude<Head, Tail...>>> {};
 
 // 2-ary recursive case: two non-null Magnitudes.
 template <typename H1, typename... T1, typename H2, typename... T2>
@@ -4443,12 +4484,12 @@ struct CommonMagnitudeImpl<Magnitude<H1, T1...>, Magnitude<H2, T2...>> :
     // If the bases for H1 and H2 are in-order, prepend H1-if-negative to the remainder.
     std::conditional<
         (InOrderFor<Magnitude, Base<H1>, Base<H2>>::value),
-        detail::PrependIfExpNegative<H1, CommonMagnitude<Magnitude<T1...>, Magnitude<H2, T2...>>>,
+        auimpl::PrependIfExpNegative<H1, CommonMagnitude<Magnitude<T1...>, Magnitude<H2, T2...>>>,
 
         // If the bases for H2 and H1 are in-order, prepend H2-if-negative to the remainder.
         std::conditional_t<
             (InOrderFor<Magnitude, Base<H2>, Base<H1>>::value),
-            detail::PrependIfExpNegative<H2,
+            auimpl::PrependIfExpNegative<H2,
                                          CommonMagnitude<Magnitude<T2...>, Magnitude<H1, T1...>>>,
 
             // If we got here, the bases must be the same.  (We can assume that `InOrderFor` does
@@ -4456,8 +4497,8 @@ struct CommonMagnitudeImpl<Magnitude<H1, T1...>, Magnitude<H2, T2...>> :
             // violate total ordering.)
             std::conditional_t<
                 (std::ratio_subtract<Exp<H1>, Exp<H2>>::num < 0),
-                detail::Prepend<CommonMagnitude<Magnitude<T1...>, Magnitude<T2...>>, H1>,
-                detail::Prepend<CommonMagnitude<Magnitude<T1...>, Magnitude<T2...>>, H2>>>> {};
+                auimpl::Prepend<CommonMagnitude<Magnitude<T1...>, Magnitude<T2...>>, H1>,
+                auimpl::Prepend<CommonMagnitude<Magnitude<T1...>, Magnitude<T2...>>, H2>>>> {};
 
 // N-ary case: recurse.
 template <typename M1, typename M2, typename... Tail>
@@ -4475,7 +4516,7 @@ struct CommonMagnitudeImpl<Zero, Zero> : stdx::type_identity<Zero> {};
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `MagSum` implementation.
 
-namespace detail {
+namespace auimpl {
 
 // `U64MagSum<Ms...>` is the `Magnitude` (or `Zero`) equal to the sum of the Magnitudes `Ms...`, as
 // long as these preconditions are met:
@@ -4543,10 +4584,10 @@ struct MagSumImplHelper<> : stdx::type_identity<Zero> {};
 template <typename... Ms>
 struct MagSumImplHelper<Zero, Ms...> : MagSumImplHelper<Ms...> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename... Ms>
-struct MagSumImpl : detail::MagSumImplHelper<Ms...> {};
+struct MagSumImpl : auimpl::MagSumImplHelper<Ms...> {};
 
 }  // namespace  au
 
@@ -4557,7 +4598,7 @@ namespace au {
 // - a member typedef `Dim`, which is a valid Dimension; and,
 // - a member typedef `Mag`, which is a valid Magnitude.
 //
-// These can be accessed by traits `detail::DimT` and `detail::MagT`, respectively.  The detail
+// These can be accessed by traits `auimpl::DimT` and `auimpl::MagT`, respectively.  The `auimpl`
 // namespace is meant to discourage _end users_ from accessing these concepts directly.  For
 // example, we don't want end users to ask _which dimension_ a Unit has.  We'd rather they ask
 // whether it is the _same_ as some other unit.  (It's also meaningful to ask whether it is
@@ -4598,7 +4639,7 @@ struct DefaultUnitLabel {
 template <typename T>
 constexpr const char DefaultUnitLabel<T>::value[17];
 
-namespace detail {
+namespace auimpl {
 // To preserve support for C++14, we need to _name the type_ of the member variable.  However, the
 // `StringConstant` template produces a different type for every length, and that length depends on
 // _both_ the prefix _and_ the unit label.
@@ -4609,17 +4650,27 @@ namespace detail {
 // While clunky, this approach is at least robust against errors.  If the user supplies the wrong
 // prefix length, it will fail to compile, because there is no assignment operator between
 // `StringConstant` instances of different lengths.
+//
+// We compute the concatenated length in a separate trait, rather than directly in the alias, to
+// avoid an internal compiler error on older MSVC versions (see #829).
+template <typename... Us>
+struct ConcatenatedLabelLength {
+    static constexpr std::size_t value = concatenate(unit_label<Us>()...).size();
+};
+template <typename... Us>
+constexpr std::size_t ConcatenatedLabelLength<Us...>::value;
+
 template <std::size_t ExtensionStrlen, typename... Us>
-using ExtendedLabel = StringConstant<concatenate(unit_label<Us>()...).size() + ExtensionStrlen>;
-}  // namespace detail
+using ExtendedLabel = StringConstant<ConcatenatedLabelLength<Us...>::value + ExtensionStrlen>;
+}  // namespace auimpl
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Type traits.
 
 // Type trait to detect whether a type fulfills our definition of a "Unit".
 template <typename T>
-struct IsUnit : stdx::conjunction<IsValidPack<Dimension, detail::DimT<T>>,
-                                  IsValidPack<Magnitude, detail::MagT<T>>> {};
+struct IsUnit : stdx::conjunction<IsValidPack<Dimension, auimpl::DimT<T>>,
+                                  IsValidPack<Magnitude, auimpl::MagT<T>>> {};
 
 // Type trait to detect whether two Units have the same Dimension.
 template <typename... Us>
@@ -4643,7 +4694,7 @@ struct AreUnitsPointEquivalent;
 
 // Type trait to detect whether U is a Unit which is dimensionless.
 template <typename U>
-struct IsDimensionless : std::is_same<detail::DimT<U>, Dimension<>> {};
+struct IsDimensionless : std::is_same<auimpl::DimT<U>, Dimension<>> {};
 
 // Type trait to detect whether a Unit is "quantity-equivalent" to "the unitless unit".
 //
@@ -4651,13 +4702,13 @@ struct IsDimensionless : std::is_same<detail::DimT<U>, Dimension<>> {};
 // dimensionless units such as Percent).
 template <typename U>
 struct IsUnitlessUnit
-    : stdx::conjunction<IsDimensionless<U>, std::is_same<detail::MagT<U>, Magnitude<>>> {};
+    : stdx::conjunction<IsDimensionless<U>, std::is_same<auimpl::MagT<U>, Magnitude<>>> {};
 
 // A Magnitude representing the ratio of two same-dimensioned units.
 //
 // Useful in doing unit conversions.
 template <typename U1, typename U2>
-struct UnitRatioImpl : stdx::type_identity<MagQuotient<detail::MagT<U1>, detail::MagT<U2>>> {
+struct UnitRatioImpl : stdx::type_identity<MagQuotient<auimpl::MagT<U1>, auimpl::MagT<U2>>> {
     static_assert(HasSameDimension<U1, U2>::value,
                   "Can only compute ratio of same-dimension units");
 };
@@ -4668,7 +4719,7 @@ using UnitRatioT = UnitRatio<U1, U2>;
 
 // The sign of a unit: almost always `mag<1>()`, but `-mag<1>()` for "negative" units.
 template <typename U>
-using UnitSign = Sign<detail::MagT<U>>;
+using UnitSign = Sign<auimpl::MagT<U>>;
 
 template <typename U>
 struct AssociatedUnitImpl : stdx::type_identity<U> {};
@@ -4834,7 +4885,7 @@ constexpr auto make_common_point(Utility<Us>...) {
 // A Unit, scaled by some factor.
 //
 // Retains all of the member variables and typedefs of the existing Unit, except that the
-// `detail::MagT` trait is appropriately scaled, and the unit label is erased.
+// `auimpl::MagT` trait is appropriately scaled, and the unit label is erased.
 //
 // NOTE: This strategy will lead to long chains of inherited types when we scale a unit multiple
 // times (say, going from Meters -> Centi<Meters> -> Inches -> Feet -> Miles).  What's more, each
@@ -4863,15 +4914,15 @@ template <typename Unit, typename ScaleFactor>
 struct ScaledUnit : Unit {
     static_assert(IsValidPack<Magnitude, ScaleFactor>::value,
                   "Can only scale by a Magnitude<...> type");
-    using Dim = detail::DimT<Unit>;
-    using Mag = MagProduct<detail::MagT<Unit>, ScaleFactor>;
+    using Dim = auimpl::DimT<Unit>;
+    using Mag = MagProduct<auimpl::MagT<Unit>, ScaleFactor>;
 };
 
 // Type template to hold the product of powers of Units.
 template <typename... UnitPows>
 struct UnitProductPack {
-    using Dim = DimProduct<detail::DimT<UnitPows>...>;
-    using Mag = MagProduct<detail::MagT<UnitPows>...>;
+    using Dim = DimProduct<auimpl::DimT<UnitPows>...>;
+    using Mag = MagProduct<auimpl::MagT<UnitPows>...>;
 };
 
 // Type template to hold a sum of Units (of the same dimension).
@@ -4880,8 +4931,8 @@ struct UnitSumPack;
 template <typename U, typename... Us>
 struct UnitSumPack<U, Us...> {
     static_assert(HasSameDimension<U, Us...>::value, "All units in a sum must have same dimension");
-    using Dim = detail::DimT<U>;
-    using Mag = MagSum<detail::MagT<U>, detail::MagT<Us>...>;
+    using Dim = auimpl::DimT<U>;
+    using Mag = MagSum<auimpl::MagT<U>, auimpl::MagT<Us>...>;
 
     static_assert(!std::is_same<Mag, Zero>::value, "Improper zero-magnitude unit formed");
 };
@@ -5011,7 +5062,7 @@ struct SingularNameFor {
         return SingularNameFor<UnitProduct<Unit, OtherUnit>>{};
     }
 
-    // Scale by a Magnitude on the right or the left, or divide by a Magnitude.
+    // Scale by a Magnitude on the right, or divide by a Magnitude.
     template <typename... BPs>
     constexpr auto operator*(Magnitude<BPs...> m) const {
         return SingularNameFor<decltype(Unit{} * m)>{};
@@ -5020,17 +5071,19 @@ struct SingularNameFor {
     constexpr auto operator/(Magnitude<BPs...> m) const {
         return SingularNameFor<decltype(Unit{} / m)>{};
     }
-    template <typename... BPs>
-    friend constexpr auto operator*(Magnitude<BPs...> m, SingularNameFor) {
-        return SingularNameFor<decltype(m * Unit{})>{};
-    }
-
-    // Divide a Magnitude by this `SingularNameFor`.
-    template <typename... BPs>
-    friend constexpr auto operator/(Magnitude<BPs...> m, SingularNameFor) {
-        return SingularNameFor<decltype(m / Unit{})>{};
-    }
 };
+
+// Scale a `SingularNameFor` by a Magnitude on the left.
+template <typename... BPs, typename Unit>
+constexpr auto operator*(Magnitude<BPs...> m, SingularNameFor<Unit>) {
+    return SingularNameFor<decltype(m * Unit{})>{};
+}
+
+// Divide a Magnitude by a `SingularNameFor`.
+template <typename... BPs, typename Unit>
+constexpr auto operator/(Magnitude<BPs...> m, SingularNameFor<Unit>) {
+    return SingularNameFor<decltype(m / Unit{})>{};
+}
 
 // Support `SingularNameFor` in (quantity) unit slots.
 template <typename U>
@@ -5057,10 +5110,10 @@ struct UnitOrderTiebreaker;
 //
 // This will return `false` (rather than producing a compiler error) if the units don't have the
 // same dimension.
-namespace detail {
+namespace auimpl {
 template <typename T, typename U1, typename U2>
 struct IsUnitRatioRepresentableIn;
-}  // namespace detail
+}  // namespace auimpl
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Implementation details below
@@ -5069,7 +5122,7 @@ struct IsUnitRatioRepresentableIn;
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Origin displacement implementation.
 
-namespace detail {
+namespace auimpl {
 
 // `MakeShapeshifterFromOriginMemberImpl<OriginT, U>` converts the origin of unit `U` into a
 // "shapeshifter" type (that is, `Zero` or a `Constant`), so that origins can be compared and
@@ -5091,7 +5144,7 @@ struct OriginOfImpl : MakeShapeshifterFromOriginMemberImpl<OriginType<U>, U> {};
 template <typename U>
 using OriginOf = typename OriginOfImpl<U>::type;
 
-}  // namespace detail
+}  // namespace auimpl
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `HasSameDimension` implementation.
@@ -5101,34 +5154,34 @@ struct HasSameDimension<U> : std::true_type {};
 
 template <typename U1, typename U2, typename... Us>
 struct HasSameDimension<U1, U2, Us...>
-    : stdx::conjunction<std::is_same<detail::DimT<U1>, detail::DimT<U2>>,
+    : stdx::conjunction<std::is_same<auimpl::DimT<U1>, auimpl::DimT<U2>>,
                         HasSameDimension<U2, Us...>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `AreUnitsQuantityEquivalent` implementation.
 
-namespace detail {
+namespace auimpl {
 // We don't want to advertise this utility, because "same magnitude" is meaningless unless the units
 // also have the same dimension.
 template <typename U1, typename U2>
-struct HasSameMagnitude : std::is_same<detail::MagT<U1>, detail::MagT<U2>> {};
-}  // namespace detail
+struct HasSameMagnitude : std::is_same<auimpl::MagT<U1>, auimpl::MagT<U2>> {};
+}  // namespace auimpl
 
 template <typename U1, typename U2>
 struct AreUnitsQuantityEquivalent
-    : stdx::conjunction<HasSameDimension<U1, U2>, detail::HasSameMagnitude<U1, U2>> {};
+    : stdx::conjunction<HasSameDimension<U1, U2>, auimpl::HasSameMagnitude<U1, U2>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `AreUnitsPointEquivalent` implementation.
 
-namespace detail {
+namespace auimpl {
 template <typename U1, typename U2>
 struct HasSameOrigin : stdx::bool_constant<(OriginOf<U1>{} == OriginOf<U2>{})> {};
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename U1, typename U2>
 struct AreUnitsPointEquivalent
-    : stdx::conjunction<AreUnitsQuantityEquivalent<U1, U2>, detail::HasSameOrigin<U1, U2>> {};
+    : stdx::conjunction<AreUnitsQuantityEquivalent<U1, U2>, auimpl::HasSameOrigin<U1, U2>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `CommonUnit` helper implementation.
@@ -5145,8 +5198,8 @@ struct CommonUnitPack {
     static_assert(HasSameDimension<Us...>::value,
                   "Common unit only meaningful if units have same dimension");
 
-    using Dim = CommonDimension<detail::DimT<Us>...>;
-    using Mag = CommonMagnitude<detail::MagT<Us>...>;
+    using Dim = CommonDimension<auimpl::DimT<Us>...>;
+    using Mag = CommonMagnitude<auimpl::MagT<Us>...>;
 };
 
 template <typename A, typename B>
@@ -5157,7 +5210,7 @@ struct UnitList {};
 template <typename A, typename B>
 struct InOrderFor<UnitList, A, B> : InOrderFor<UnitProductPack, A, B> {};
 
-namespace detail {
+namespace auimpl {
 // This machinery searches a unit list for one that "matches" a target unit.
 //
 // If none do, it will produce the target unit.
@@ -5291,15 +5344,15 @@ struct ReplaceCommonPointUnitWithCommonUnitImpl : stdx::type_identity<U> {};
 template <typename U>
 using ReplaceCommonPointUnitWithCommonUnit =
     typename ReplaceCommonPointUnitWithCommonUnitImpl<U>::type;
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename A, typename B>
-struct InOrderFor<detail::CommonUnitLabelImpl, A, B> : InOrderFor<UnitProductPack, A, B> {};
+struct InOrderFor<auimpl::CommonUnitLabelImpl, A, B> : InOrderFor<UnitProductPack, A, B> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `UnitSum` helper implementation.
 
-namespace detail {
+namespace auimpl {
 
 // Compute the coefficient for a unit in a sum: the ratio of the unit to its unscaled version.
 template <typename U>
@@ -5366,23 +5419,23 @@ struct CollectLikeTermsImpl<UnitSumPack<Us...>>
 template <typename... Us>
 struct UnitSumImpl : CollectLikeTermsImpl<FlattenAs<UnitSumPack, Us...>> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 // Helper to make a canonicalized sum of units.
 //
 // Collects like terms (same unscaled unit), filters zeros, and sorts with positive coefficients
 // first. Returns Zero if all terms cancel, the single unit if only one remains, or a UnitSumPack.
 template <typename... Us>
-using UnitSum = typename detail::UnitSumImpl<Us...>::type;
+using UnitSum = typename auimpl::UnitSumImpl<Us...>::type;
 
 template <typename... Us>
-using CommonUnitLabel = FlatDedupedTypeListT<detail::CommonUnitLabelImpl, Us...>;
+using CommonUnitLabel = FlatDedupedTypeListT<auimpl::CommonUnitLabelImpl, Us...>;
 
 template <typename... Us>
 struct ComputeCommonUnitImpl
-    : stdx::type_identity<detail::EliminateRedundantUnits<
+    : stdx::type_identity<auimpl::EliminateRedundantUnits<
           FlatDedupedTypeListT<CommonUnitPack,
-                               detail::ReplaceCommonPointUnitWithCommonUnit<Us>...>>> {};
+                               auimpl::ReplaceCommonPointUnitWithCommonUnit<Us>...>>> {};
 template <>
 struct ComputeCommonUnitImpl<> : stdx::type_identity<Zero> {};
 
@@ -5391,15 +5444,15 @@ struct IsNonzero : stdx::negation<std::is_same<T, Zero>> {};
 
 template <typename... Us>
 struct ComputeCommonUnit
-    : stdx::type_identity<detail::SimplifyIfOnlyOneUnscaledUnit<typename detail::FirstMatchingUnit<
+    : stdx::type_identity<auimpl::SimplifyIfOnlyOneUnscaledUnit<typename auimpl::FirstMatchingUnit<
           AreUnitsQuantityEquivalent,
-          typename detail::IncludeInPackIf<IsNonzero, ComputeCommonUnitImpl, Us...>::type>::type>> {
+          typename auimpl::IncludeInPackIf<IsNonzero, ComputeCommonUnitImpl, Us...>::type>::type>> {
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `CommonPointUnit` helper implementation.
 
-namespace detail {
+namespace auimpl {
 
 // The common origin of a collection of units is the smallest origin.
 //
@@ -5465,17 +5518,17 @@ constexpr auto origin_displacement_unit(U1, U2) {
                                          AssociatedUnitForPoints<U2>>{};
 }
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename U1, typename U2>
-struct UnitLabel<detail::OriginDisplacementUnit<U1, U2>> {
-    using LabelT = detail::ExtendedLabel<15u, U1, U2>;
+struct UnitLabel<auimpl::OriginDisplacementUnit<U1, U2>> {
+    using LabelT = auimpl::ExtendedLabel<15u, U1, U2>;
     static constexpr LabelT value =
-        detail::concatenate("(@(0 ", UnitLabel<U2>::value, ") - @(0 ", UnitLabel<U1>::value, "))");
+        auimpl::concatenate("(@(0 ", UnitLabel<U2>::value, ") - @(0 ", UnitLabel<U1>::value, "))");
 };
 template <typename U1, typename U2>
-constexpr typename UnitLabel<detail::OriginDisplacementUnit<U1, U2>>::LabelT
-    UnitLabel<detail::OriginDisplacementUnit<U1, U2>>::value;
+constexpr typename UnitLabel<auimpl::OriginDisplacementUnit<U1, U2>>::LabelT
+    UnitLabel<auimpl::OriginDisplacementUnit<U1, U2>>::value;
 
 // This exists to be the "named type" for the common unit of a bunch of input units.
 //
@@ -5485,7 +5538,7 @@ constexpr typename UnitLabel<detail::OriginDisplacementUnit<U1, U2>>::LabelT
 template <typename... Us>
 using CommonAmongUnitsAndOriginDisplacements =
     CommonUnit<Us...,
-               detail::ComputeOriginDisplacementUnit<detail::UnitOfLowestOrigin<Us...>, Us>...>;
+               auimpl::ComputeOriginDisplacementUnit<auimpl::UnitOfLowestOrigin<Us...>, Us>...>;
 template <typename... Us>
 struct CommonPointUnitPack : CommonAmongUnitsAndOriginDisplacements<Us...> {
     static_assert(AreElementsInOrder<CommonPointUnitPack, CommonPointUnitPack<Us...>>::value,
@@ -5493,14 +5546,14 @@ struct CommonPointUnitPack : CommonAmongUnitsAndOriginDisplacements<Us...> {
     static_assert(HasSameDimension<Us...>::value,
                   "Common unit only meaningful if units have same dimension");
 
-    static constexpr auto origin() { return detail::CommonOrigin<Us...>{}; }
+    static constexpr auto origin() { return auimpl::CommonOrigin<Us...>{}; }
 };
 
-namespace detail {
+namespace auimpl {
 template <typename... Us>
 struct ReplaceCommonPointUnitWithCommonUnitImpl<CommonPointUnitPack<Us...>>
     : stdx::type_identity<CommonAmongUnitsAndOriginDisplacements<Us...>> {};
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename A, typename B>
 struct InOrderFor<CommonPointUnitPack, A, B> : InOrderFor<UnitProductPack, A, B> {};
@@ -5510,12 +5563,12 @@ using ComputeCommonPointUnitImpl = FlatDedupedTypeListT<CommonPointUnitPack, Us.
 
 template <typename... Us>
 struct ComputeCommonPointUnit
-    : detail::FirstMatchingUnit<AreUnitsPointEquivalent, ComputeCommonPointUnitImpl<Us...>> {};
+    : auimpl::FirstMatchingUnit<AreUnitsPointEquivalent, ComputeCommonPointUnitImpl<Us...>> {};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // `UnitLabel` implementation.
 
-namespace detail {
+namespace auimpl {
 
 template <typename Unit>
 using HasLabel = decltype(Unit::label);
@@ -5550,17 +5603,16 @@ struct ExpLabelForRatioPow {
 };
 
 enum class ParensPolicy {
-    OMIT,
-    ADD_IF_MULITPLE,
+    kOmit,
+    kAddIfMultiple,
 };
 
-template <typename T, ParensPolicy Policy = ParensPolicy::ADD_IF_MULITPLE>
+template <typename T, ParensPolicy Policy = ParensPolicy::kAddIfMultiple>
 struct CompoundLabel;
 template <typename... Us, ParensPolicy Policy>
 struct CompoundLabel<UnitProductPack<Us...>, Policy> {
     static constexpr auto value() {
-        constexpr bool add_parens =
-            (Policy == ParensPolicy::ADD_IF_MULITPLE) && (sizeof...(Us) > 1);
+        constexpr bool add_parens = (Policy == ParensPolicy::kAddIfMultiple) && (sizeof...(Us) > 1);
         return parens_if<add_parens>(join_by(" * ", unit_label<Us>()...));
     }
 };
@@ -5581,8 +5633,8 @@ constexpr typename QuotientLabeler<N, D, T>::LabelT QuotientLabeler<N, D, T>::va
 // Special case for denominator of 1.
 template <typename N, typename T>
 struct QuotientLabeler<N, UnitProductPack<>, T> {
-    using LabelT = StringConstant<CompoundLabel<N, ParensPolicy::OMIT>::value().size()>;
-    static constexpr LabelT value = CompoundLabel<N, ParensPolicy::OMIT>::value();
+    using LabelT = StringConstant<CompoundLabel<N, ParensPolicy::kOmit>::value().size()>;
+    static constexpr LabelT value = CompoundLabel<N, ParensPolicy::kOmit>::value();
 };
 template <typename N, typename T>
 constexpr typename QuotientLabeler<N, UnitProductPack<>, T>::LabelT
@@ -5607,25 +5659,25 @@ template <typename T>
 constexpr const char QuotientLabeler<UnitProductPack<>, UnitProductPack<>, T>::value[1];
 
 enum class SumTermPosition {
-    FIRST,
-    SUBSEQUENT,
+    kFirst,
+    kSubsequent,
 };
 
 // Sign label (if necessary) for a unit in a sum, adding spaces for later terms.
 template <SumTermPosition Pos, typename M>
 struct SignLabel;
 template <>
-struct SignLabel<SumTermPosition::FIRST, Magnitude<>> {
+struct SignLabel<SumTermPosition::kFirst, Magnitude<>> {
     static constexpr auto value() { return as_string_constant(""); }
 };
 template <>
-struct SignLabel<SumTermPosition::SUBSEQUENT, Magnitude<>> {
+struct SignLabel<SumTermPosition::kSubsequent, Magnitude<>> {
     static constexpr auto value() { return as_string_constant(" + "); }
 };
 template <SumTermPosition Pos>
 struct SignLabel<Pos, Magnitude<Negative>> {
     static constexpr auto value() {
-        return wrap_if<Pos == SumTermPosition::SUBSEQUENT, ' ', ' '>("-");
+        return wrap_if<Pos == SumTermPosition::kSubsequent, ' ', ' '>("-");
     }
 };
 
@@ -5658,41 +5710,41 @@ template <typename U, typename... Us>
 struct SumPackLabeler {
     static constexpr auto value() {
         return concatenate("(",
-                           SumTermLabeler<SumTermPosition::FIRST, U>::value(),
-                           SumTermLabeler<SumTermPosition::SUBSEQUENT, Us>::value()...,
+                           SumTermLabeler<SumTermPosition::kFirst, U>::value(),
+                           SumTermLabeler<SumTermPosition::kSubsequent, Us>::value()...,
                            ")");
     }
 };
-}  // namespace detail
+}  // namespace auimpl
 
 // Unified implementation.
 template <typename Unit>
 struct UnitLabel
-    : std::conditional_t<stdx::experimental::is_detected<detail::HasLabel, Unit>::value,
-                         detail::LabelRef<Unit>,
+    : std::conditional_t<stdx::experimental::is_detected<auimpl::HasLabel, Unit>::value,
+                         auimpl::LabelRef<Unit>,
                          DefaultUnitLabel<void>> {};
 
 // Implementation for Pow.
 template <typename Unit, std::intmax_t N>
-struct UnitLabel<Pow<Unit, N>> : detail::PowerLabeler<detail::ExpLabelForPow<N>, Unit> {};
+struct UnitLabel<Pow<Unit, N>> : auimpl::PowerLabeler<auimpl::ExpLabelForPow<N>, Unit> {};
 
 // Implementation for RatioPow.
 template <typename Unit, std::intmax_t N, std::intmax_t D>
 struct UnitLabel<RatioPow<Unit, N, D>>
-    : detail::PowerLabeler<detail::ExpLabelForRatioPow<N, D>, Unit> {};
+    : auimpl::PowerLabeler<auimpl::ExpLabelForRatioPow<N, D>, Unit> {};
 
 // Implementation for UnitProductPack: split into positive and negative powers.
 template <typename... Us>
 struct UnitLabel<UnitProductPack<Us...>>
-    : detail::QuotientLabeler<detail::NumeratorPart<UnitProductPack<Us...>>,
-                              detail::DenominatorPart<UnitProductPack<Us...>>,
+    : auimpl::QuotientLabeler<auimpl::NumeratorPart<UnitProductPack<Us...>>,
+                              auimpl::DenominatorPart<UnitProductPack<Us...>>,
                               void> {};
 
 // Implementation for UnitSumPack: join with + or - based on sign.
 template <typename U, typename... Us>
 struct UnitLabel<UnitSumPack<U, Us...>> {
-    using LabelT = detail::StringConstant<detail::SumPackLabeler<U, Us...>::value().size()>;
-    static constexpr LabelT value = detail::SumPackLabeler<U, Us...>::value();
+    using LabelT = auimpl::StringConstant<auimpl::SumPackLabeler<U, Us...>::value().size()>;
+    static constexpr LabelT value = auimpl::SumPackLabeler<U, Us...>::value();
 };
 template <typename U, typename... Us>
 constexpr typename UnitLabel<UnitSumPack<U, Us...>>::LabelT UnitLabel<UnitSumPack<U, Us...>>::value;
@@ -5701,11 +5753,11 @@ constexpr typename UnitLabel<UnitSumPack<U, Us...>>::LabelT UnitLabel<UnitSumPac
 template <typename U, typename M>
 struct UnitLabel<ScaledUnit<U, M>> {
     using MagLab = MagnitudeLabel<M>;
-    using LabelT = detail::
-        ExtendedLabel<detail::parens_if<MagLab::has_exposed_slash>(MagLab::value).size() + 3u, U>;
+    using LabelT = auimpl::
+        ExtendedLabel<auimpl::parens_if<MagLab::has_exposed_slash>(MagLab::value).size() + 3u, U>;
     static constexpr LabelT value =
-        detail::concatenate("[",
-                            detail::parens_if<MagLab::has_exposed_slash>(MagLab::value),
+        auimpl::concatenate("[",
+                            auimpl::parens_if<MagLab::has_exposed_slash>(MagLab::value),
                             " ",
                             UnitLabel<U>::value,
                             "]");
@@ -5716,14 +5768,14 @@ constexpr typename UnitLabel<ScaledUnit<U, M>>::LabelT UnitLabel<ScaledUnit<U, M
 // Special case for unit scaled by (-1).
 template <typename U>
 struct UnitLabel<ScaledUnit<U, Magnitude<Negative>>> {
-    using LabelT = detail::ExtendedLabel<3u, U>;
-    static constexpr LabelT value = detail::concatenate("[-", UnitLabel<U>::value, "]");
+    using LabelT = auimpl::ExtendedLabel<3u, U>;
+    static constexpr LabelT value = auimpl::concatenate("[-", UnitLabel<U>::value, "]");
 };
 template <typename U>
 constexpr typename UnitLabel<ScaledUnit<U, Magnitude<Negative>>>::LabelT
     UnitLabel<ScaledUnit<U, Magnitude<Negative>>>::value;
 
-namespace detail {
+namespace auimpl {
 // Labeler for a scaled version of the unitless unit: the label is just the magnitude in brackets.
 //
 // (If we used the generic `ScaledUnit` labeler, the empty label of the unitless unit would leave a
@@ -5737,22 +5789,22 @@ struct UnitlessScaledLabel {
 };
 template <typename M>
 constexpr typename UnitlessScaledLabel<M>::LabelT UnitlessScaledLabel<M>::value;
-}  // namespace detail
+}  // namespace auimpl
 
 // Special case for a scaled version of the unitless unit, as in `"[3]"`.
 template <typename M>
-struct UnitLabel<ScaledUnit<UnitProductPack<>, M>> : detail::UnitlessScaledLabel<M> {};
+struct UnitLabel<ScaledUnit<UnitProductPack<>, M>> : auimpl::UnitlessScaledLabel<M> {};
 
 // Disambiguator between the "scaled unitless unit" and "unit scaled by (-1)" special cases.
 template <>
 struct UnitLabel<ScaledUnit<UnitProductPack<>, Magnitude<Negative>>>
-    : detail::UnitlessScaledLabel<Magnitude<Negative>> {};
+    : auimpl::UnitlessScaledLabel<Magnitude<Negative>> {};
 
 // Implementation for CommonUnitPack: give size in terms of each constituent unit.
 template <typename... Us>
 struct UnitLabel<CommonUnitPack<Us...>>
     : CommonUnitLabel<decltype(Us{} *
-                               (detail::MagT<CommonUnitPack<Us...>>{} / detail::MagT<Us>{}))...> {};
+                               (auimpl::MagT<CommonUnitPack<Us...>>{} / auimpl::MagT<Us>{}))...> {};
 
 // Implementation for CommonPointUnitPack: give size in terms of each constituent unit, taking any
 // origin displacements into account.
@@ -5762,7 +5814,7 @@ struct UnitLabel<CommonPointUnitPack<Us...>>
 
 template <typename Unit>
 constexpr const auto &unit_label(Unit) {
-    return detail::as_char_array(UnitLabel<AssociatedUnit<Unit>>::value);
+    return auimpl::as_char_array(UnitLabel<AssociatedUnit<Unit>>::value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -5770,7 +5822,7 @@ constexpr const auto &unit_label(Unit) {
 //
 // It's just a standard pack product, so all we need to do is carefully define the total ordering.
 
-namespace detail {
+namespace auimpl {
 template <typename A, typename B>
 struct OrderByDim : InStandardPackOrder<DimT<A>, DimT<B>> {};
 
@@ -5831,7 +5883,7 @@ struct OrderAsOriginDisplacementUnit<OriginDisplacementUnit<A1, A2>, OriginDispl
                                  OrderBySecondInOriginDisplacementUnit> {};
 
 template <typename A, typename B>
-struct OrderByOrigin : stdx::bool_constant<(detail::OriginOf<A>{} < detail::OriginOf<B>{})> {};
+struct OrderByOrigin : stdx::bool_constant<(auimpl::OriginOf<A>{} < auimpl::OriginOf<B>{})> {};
 
 // "Unit avoidance" is a tiebreaker for quantity-equivalent units.  Anonymous units, such as
 // `UnitImpl<...>`, `ScaledUnit<...>`, and `UnitProductPack<...>`, are more "avoidable" than units
@@ -5871,7 +5923,7 @@ template <typename A, typename B>
 struct OrderByUnitOrderTiebreaker
     : stdx::bool_constant<(UnitOrderTiebreaker<A>::value < UnitOrderTiebreaker<B>::value)> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename U>
 struct UnitOrderTiebreaker : std::integral_constant<int, 0> {};
@@ -5880,16 +5932,16 @@ template <typename A, typename B>
 struct InOrderFor<UnitProductPack, A, B>
     : LexicographicTotalOrdering<A,
                                  B,
-                                 detail::OrderByCoarseUnitOrdering,
-                                 detail::OrderByDim,
-                                 detail::OrderByMag,
-                                 detail::OrderByScaleFactor,
-                                 detail::OrderByOrigin,
-                                 detail::OrderAsUnitProductPack,
-                                 detail::OrderAsOriginDisplacementUnit,
-                                 detail::OrderByUnitOrderTiebreaker> {};
+                                 auimpl::OrderByCoarseUnitOrdering,
+                                 auimpl::OrderByDim,
+                                 auimpl::OrderByMag,
+                                 auimpl::OrderByScaleFactor,
+                                 auimpl::OrderByOrigin,
+                                 auimpl::OrderAsUnitProductPack,
+                                 auimpl::OrderAsOriginDisplacementUnit,
+                                 auimpl::OrderByUnitOrderTiebreaker> {};
 
-namespace detail {
+namespace auimpl {
 // Order by sign: positive coefficients come before negative.
 template <typename A, typename B>
 struct OrderByPositiveCoefficient
@@ -5898,20 +5950,20 @@ struct OrderByPositiveCoefficient
 // Order by unscaled unit, using UnitProductPack ordering.
 template <typename A, typename B>
 struct OrderByUnscaledUnit : InOrderFor<UnitProductPack, UnscaledUnit<A>, UnscaledUnit<B>> {};
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename A, typename B>
 struct InOrderFor<UnitSumPack, A, B>
     : LexicographicTotalOrdering<A,
                                  B,
-                                 detail::OrderByPositiveCoefficient,
-                                 detail::OrderByUnscaledUnit,
-                                 detail::OrderByMag> {};
+                                 auimpl::OrderByPositiveCoefficient,
+                                 auimpl::OrderByUnscaledUnit,
+                                 auimpl::OrderByMag> {};
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
 // `IsUnitRatioRepresentableIn` implementation.
 
-namespace detail {
+namespace auimpl {
 // Helper simply delegates to `representable_in` in the usual case.
 template <typename T, typename U1, typename U2, bool SameDim = HasSameDimension<U1, U2>::value>
 struct IsUnitRatioRepresentableInImpl
@@ -5924,14 +5976,14 @@ struct IsUnitRatioRepresentableInImpl<T, U1, U2, false> : std::false_type {};
 // Delegate to the appropriate helper.
 template <typename T, typename U1, typename U2>
 struct IsUnitRatioRepresentableIn : IsUnitRatioRepresentableInImpl<T, U1, U2> {};
-}  // namespace detail
+}  // namespace auimpl
 
 }  // namespace au
 
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 //
 // `OpInput<Op>` and `OpOutput<Op>` are the input and output types of an operation.
@@ -6084,13 +6136,13 @@ struct OpOutputImpl<DivideTypeByInteger<T, M>>
 template <typename T, typename M, MagRepresentationOutcome MagOutcome>
 struct DivideTypeByIntegerImpl {
     static AU_DEVICE_FUNC constexpr OpOutput<DivideTypeByInteger<T, M>> apply_to(const T &value) {
-        static_assert(MagOutcome == MagRepresentationOutcome::OK, "Internal library error");
+        static_assert(MagOutcome == MagRepresentationOutcome::kOk, "Internal library error");
         return value / get_value<RealPart<T>>(M{});
     }
 };
 
 template <typename T, typename M>
-struct DivideTypeByIntegerImpl<T, M, MagRepresentationOutcome::ERR_CANNOT_FIT> {
+struct DivideTypeByIntegerImpl<T, M, MagRepresentationOutcome::kErrCannotFit> {
     // If a number is too big to fit in the type, then dividing by it should produce 0.
     static AU_DEVICE_FUNC constexpr OpOutput<DivideTypeByInteger<T, M>> apply_to(const T &) {
         return OpOutput<DivideTypeByInteger<T, M>>{0};
@@ -6140,7 +6192,7 @@ struct OpSequenceImpl<Op, Ops...> {
     }
 };
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -6164,7 +6216,7 @@ struct IsValidRep;
 //
 struct SameRep;
 
-namespace detail {
+namespace auimpl {
 // Resolve `NewRep` to `Rep` when `NewRep` is the `SameRep` tag; otherwise, leave it untouched.
 template <typename Rep, typename NewRep>
 struct ResolveSameRepImpl : stdx::type_identity<NewRep> {};
@@ -6172,7 +6224,7 @@ template <typename Rep>
 struct ResolveSameRepImpl<Rep, SameRep> : stdx::type_identity<Rep> {};
 template <typename Rep, typename NewRep>
 using ResolveSameRep = typename ResolveSameRepImpl<Rep, NewRep>::type;
-}  // namespace detail
+}  // namespace auimpl
 
 //
 // A type trait to indicate whether the product of two types is a valid rep.
@@ -6194,7 +6246,7 @@ struct IsQuotientValidRep;
 // Implementation details below.
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-namespace detail {
+namespace auimpl {
 template <typename T>
 struct IsAuType : std::false_type {};
 
@@ -6389,28 +6441,28 @@ using QuotientType = decltype(std::declval<T>() / std::declval<U>());
 
 template <typename T, typename U>
 using QuotientTypeOrVoid = stdx::experimental::detected_or_t<void, QuotientType, T, U>;
-}  // namespace detail
+}  // namespace auimpl
 
 // Implementation for `IsValidRep`.
 //
 // For now, we'll accept anything that isn't explicitly known to be invalid.  We may tighten this up
 // later, but this seems like a reasonable starting point.
 template <typename T>
-struct IsValidRep : stdx::negation<detail::IsKnownInvalidRep<T>> {};
+struct IsValidRep : stdx::negation<auimpl::IsKnownInvalidRep<T>> {};
 
 template <typename T, typename U>
 struct IsProductValidRep
-    : IsValidRep<detail::ResultIfNoneAreQuantity<detail::ProductTypeOrVoid, T, U>> {};
+    : IsValidRep<auimpl::ResultIfNoneAreQuantity<auimpl::ProductTypeOrVoid, T, U>> {};
 
 template <typename T, typename U>
 struct IsQuotientValidRep
-    : IsValidRep<detail::ResultIfNoneAreQuantity<detail::QuotientTypeOrVoid, T, U>> {};
+    : IsValidRep<auimpl::ResultIfNoneAreQuantity<auimpl::QuotientTypeOrVoid, T, U>> {};
 
 }  // namespace au
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 //
 // `ConversionForRepsAndFactor<CastType, OldRep, NewRep, Factor>` is the operation that takes a
@@ -6445,9 +6497,9 @@ struct UseImplicitConversion {};
 //
 
 enum class MagKind {
-    DEFAULT,
-    INTEGER_DIVIDE,
-    NONTRIVIAL_RATIONAL,
+    kDefault,
+    kIntegerDivide,
+    kNontrivialRational,
 };
 
 template <MagKind>
@@ -6459,9 +6511,9 @@ struct MagKindForImpl
           stdx::conjunction<IsRational<M>,
                             stdx::negation<std::is_same<Denominator<M>, Magnitude<>>>>::value,
           std::conditional_t<std::is_same<Abs<Numerator<M>>, Magnitude<>>::value,
-                             MagKindHolder<MagKind::INTEGER_DIVIDE>,
-                             MagKindHolder<MagKind::NONTRIVIAL_RATIONAL>>,
-          MagKindHolder<MagKind::DEFAULT>> {};
+                             MagKindHolder<MagKind::kIntegerDivide>,
+                             MagKindHolder<MagKind::kNontrivialRational>>,
+          MagKindHolder<MagKind::kDefault>> {};
 template <typename M>
 using MagKindFor = typename MagKindForImpl<M>::type;
 
@@ -6471,11 +6523,11 @@ template <typename T, typename Mag>
 using ApplicationStrategyFor = typename ApplicationStrategyForImpl<T, Mag, MagKindFor<Mag>>::type;
 
 template <typename T, typename Mag>
-struct ApplicationStrategyForImpl<T, Mag, MagKindHolder<MagKind::INTEGER_DIVIDE>>
+struct ApplicationStrategyForImpl<T, Mag, MagKindHolder<MagKind::kIntegerDivide>>
     : stdx::type_identity<DivideTypeByInteger<T, MagProduct<Sign<Mag>, Denominator<Mag>>>> {};
 
 template <typename T, typename Mag>
-struct ApplicationStrategyForImpl<T, Mag, MagKindHolder<MagKind::NONTRIVIAL_RATIONAL>>
+struct ApplicationStrategyForImpl<T, Mag, MagKindHolder<MagKind::kNontrivialRational>>
     : std::conditional<std::is_integral<RealPart<T>>::value,
                        OpSequence<MultiplyTypeBy<T, Numerator<Mag>>,
                                   DivideTypeByInteger<OpOutput<MultiplyTypeBy<T, Numerator<Mag>>>,
@@ -6623,7 +6675,7 @@ template <typename CastType, typename OldRep>
 struct ConversionForRepsAndFactorImpl<CastType, OldRep, void, Magnitude<>>
     : FullConversionImpl<CastType, OldRep, OldRep, OldRep, Magnitude<>> {};
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -6635,7 +6687,7 @@ struct ConversionForRepsAndFactorImpl<CastType, OldRep, void, Magnitude<>>
 // `Eigen::Vector<U, N>`, then it would be `U`.
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 //
 // `MinPossible<Op>::value()` is the smallest representable value in the "scalar type" for
@@ -6760,11 +6812,11 @@ template <typename T, typename M, MagRepresentationOutcome Outcome>
 struct IsAbsProbablyBiggerThanOneHelper : std::false_type {};
 
 template <typename T, typename M>
-struct IsAbsProbablyBiggerThanOneHelper<T, M, MagRepresentationOutcome::OK>
+struct IsAbsProbablyBiggerThanOneHelper<T, M, MagRepresentationOutcome::kOk>
     : stdx::bool_constant<(get_value<T>(Abs<M>{}) >= T{1})> {};
 
 template <typename T, typename M>
-struct IsAbsProbablyBiggerThanOneHelper<T, M, MagRepresentationOutcome::ERR_CANNOT_FIT>
+struct IsAbsProbablyBiggerThanOneHelper<T, M, MagRepresentationOutcome::kErrCannotFit>
     : std::true_type {};
 
 template <typename T, typename M>
@@ -6919,8 +6971,7 @@ template <typename T, typename MagT, MagRepresentationOutcome Outcome>
 struct MagHelper {
     static constexpr bool equal(const T &, const T &) { return false; }
     static constexpr T div(const T &, const T &) {
-        static_assert(Outcome == MagRepresentationOutcome::ERR_CANNOT_FIT,
-                      "Internal library error");
+        static_assert(Outcome == MagRepresentationOutcome::kErrCannotFit, "Internal library error");
 
         // Dividing by a number that is too big to fit in the type implies a result of 0.
         return T{0};
@@ -6928,7 +6979,7 @@ struct MagHelper {
 };
 
 template <typename T, typename MagT>
-struct MagHelper<T, MagT, MagRepresentationOutcome::OK> {
+struct MagHelper<T, MagT, MagRepresentationOutcome::kOk> {
     static constexpr bool equal(const T &x, const T &value) { return x == value; }
     static constexpr T div(const T &a, const T &b) { return a / b; }
 };
@@ -6977,8 +7028,8 @@ struct ClampLowestOfLimitsTimesInverseValue {
                 : clamped_negate(divide_by_mag(std::numeric_limits<T>::max(), ABS_DIVISOR));
         constexpr bool SHOULD_CLAMP = RELEVANT_BOUND >= RELEVANT_LIMIT;
 
-        // This value will be meaningless if `get_value_result<T>(ABS_DIVISOR).outcome` is not `OK`,
-        // but we won't end up actually using the value in those cases.
+        // This value will be meaningless if `get_value_result<T>(ABS_DIVISOR).outcome` is not
+        // `kOk`, but we won't end up actually using the value in those cases.
         constexpr auto ABS_DIVISOR_AS_T = get_value_result<T>(ABS_DIVISOR).value;
 
         return SHOULD_CLAMP ? std::numeric_limits<T>::lowest() : RELEVANT_LIMIT * ABS_DIVISOR_AS_T;
@@ -7027,8 +7078,8 @@ struct ClampHighestOfLimitsTimesInverseValue {
                 : clamped_negate(divide_by_mag(std::numeric_limits<T>::lowest(), ABS_DIVISOR));
         constexpr bool SHOULD_CLAMP = RELEVANT_BOUND <= RELEVANT_LIMIT;
 
-        // This value will be meaningless if `get_value_result<T>(ABS_DIVISOR).outcome` is not `OK`,
-        // but we won't end up actually using the value in those cases.
+        // This value will be meaningless if `get_value_result<T>(ABS_DIVISOR).outcome` is not
+        // `kOk`, but we won't end up actually using the value in those cases.
         constexpr auto ABS_DIVISOR_AS_T = get_value_result<T>(ABS_DIVISOR).value;
 
         return SHOULD_CLAMP ? std::numeric_limits<T>::max() : RELEVANT_LIMIT * ABS_DIVISOR_AS_T;
@@ -7036,8 +7087,8 @@ struct ClampHighestOfLimitsTimesInverseValue {
 };
 
 constexpr bool is_ok_or_err_cannot_fit(MagRepresentationOutcome outcome) {
-    return outcome == MagRepresentationOutcome::OK ||
-           outcome == MagRepresentationOutcome::ERR_CANNOT_FIT;
+    return outcome == MagRepresentationOutcome::kOk ||
+           outcome == MagRepresentationOutcome::kErrCannotFit;
 }
 
 template <typename T, typename M>
@@ -7412,7 +7463,7 @@ struct MaxValueCheckerImpl<Op, false> {
 template <typename Op>
 struct MaxValueChecker : MaxValueCheckerImpl<Op, CanOverflowAbove<Op>::value> {};
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -7524,7 +7575,7 @@ struct IsView : std::false_type {};
 template <typename R>
 struct IsView<View<R>> : std::true_type {};
 
-namespace detail {
+namespace auimpl {
 
 // Get underlying type, stripping View wrapper if present.
 template <typename T>
@@ -7538,7 +7589,7 @@ using UnderlyingType = typename UnderlyingTypeImpl<T>::type;
 template <typename R>
 struct RealPartImpl<View<R>> : RealPartImpl<R> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 // ScalarOfTrait for View delegates to the underlying type.
 template <typename R>
@@ -7555,7 +7606,7 @@ constexpr View<R> make_view(R &ref) {
 
 
 namespace au {
-namespace detail {
+namespace auimpl {
 
 template <typename Op>
 struct TruncationRiskForImpl;
@@ -7645,7 +7696,7 @@ struct TruncationRiskForMultiplyByIrrational
 template <typename T, typename M>
 struct TruncationRiskForMultiplyArithmeticByRationalNontrivialDenominator
     : std::conditional<(get_value_result<RealPart<T>>(Denominator<M>{}).outcome ==
-                        MagRepresentationOutcome::ERR_CANNOT_FIT),
+                        MagRepresentationOutcome::kErrCannotFit),
                        ValueIsNotZero<T>,
                        ValueTimesRatioIsNotInteger<T, M>> {};
 
@@ -7689,7 +7740,7 @@ struct TruncationRiskForDivideNonArithmeticByInteger
 template <typename T, typename M>
 struct TruncationRiskForDivideIntegralByInteger
     : std::conditional<(get_value_result<T>(M{}).outcome ==
-                        MagRepresentationOutcome::ERR_CANNOT_FIT),
+                        MagRepresentationOutcome::kErrCannotFit),
                        ValueIsNotZero<T>,
                        ValueTimesRatioIsNotInteger<T, MagInverse<M>>> {};
 
@@ -7794,17 +7845,17 @@ struct OrderByDenominatorOfRatio
     : stdx::bool_constant<(get_value<uint64_t>(DenominatorOfRatio<Risk1>{}) <
                            get_value<uint64_t>(DenominatorOfRatio<Risk2>{}))> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 // Must be in `::au` namespace:
 template <typename Risk1, typename Risk2>
-struct InOrderFor<detail::TruncationRisks, Risk1, Risk2>
+struct InOrderFor<auimpl::TruncationRisks, Risk1, Risk2>
     : LexicographicTotalOrdering<Risk1,
                                  Risk2,
-                                 detail::OrderByTruncationRiskClass,
-                                 detail::OrderByDenominatorOfRatio> {};
+                                 auimpl::OrderByTruncationRiskClass,
+                                 auimpl::OrderByDenominatorOfRatio> {};
 
-namespace detail {
+namespace auimpl {
 
 template <typename Risk1, typename Risk2>
 struct BiggestRiskImpl
@@ -7842,7 +7893,7 @@ struct ValueTimesRatioIsNotIntegerImplForIntWhereDenominatorFits {
 template <typename T, typename M>
 struct ValueTimesRatioIsNotIntegerImplForInt
     : std::conditional_t<get_value_result<RealPart<T>>(Denominator<M>{}).outcome ==
-                             MagRepresentationOutcome::ERR_CANNOT_FIT,
+                             MagRepresentationOutcome::kErrCannotFit,
                          ValueTimesRatioIsNotIntegerImplForIntWhereDenominatorDoesNotFit<T, M>,
                          ValueTimesRatioIsNotIntegerImplForIntWhereDenominatorFits<T, M>> {};
 
@@ -7874,7 +7925,7 @@ struct ValueTimesRatioIsNotIntegerImpl
                          ValueTimesRatioIsNotIntegerImplForInt<T, M>,
                          ValueTimesRatioIsNotIntegerImplForFloat<T, M>> {};
 
-}  // namespace detail
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -7890,12 +7941,13 @@ namespace au {
 // passed as a second argument to conversion functions to control which checks are performed.
 //
 
-namespace detail {
+namespace auimpl {
 enum class ConversionRisk : uint8_t {
-    // We use CamelCase instead of UPPER_CASE because `OVERFLOW` is the name of a macro that exists
-    // in the wild in some versions of glibc's `math.h`.
-    Overflow = (1u << 0u),
-    Truncation = (1u << 1u),
+    // We use `kCamelCase` instead of UPPER_CASE because `OVERFLOW` is the name of a macro that
+    // exists in the wild in some versions of glibc's `math.h`.  (This is also the Google C++ style
+    // guide convention for enumerators.)
+    kOverflow = (1u << 0u),
+    kTruncation = (1u << 1u),
 };
 
 template <typename T>
@@ -7942,14 +7994,14 @@ struct CheckTheseRisks<RiskSet<RiskFlags>> {
 };
 
 AU_DEVICE_VAR constexpr auto OVERFLOW_RISK =
-    RiskSet<static_cast<uint8_t>(ConversionRisk::Overflow)>{};
+    RiskSet<static_cast<uint8_t>(ConversionRisk::kOverflow)>{};
 AU_DEVICE_VAR constexpr auto TRUNCATION_RISK =
-    RiskSet<static_cast<uint8_t>(ConversionRisk::Truncation)>{};
+    RiskSet<static_cast<uint8_t>(ConversionRisk::kTruncation)>{};
 
-}  // namespace detail
+}  // namespace auimpl
 
-AU_DEVICE_VAR constexpr auto OVERFLOW_RISK = detail::OVERFLOW_RISK;
-AU_DEVICE_VAR constexpr auto TRUNCATION_RISK = detail::TRUNCATION_RISK;
+AU_DEVICE_VAR constexpr auto OVERFLOW_RISK = auimpl::OVERFLOW_RISK;
+AU_DEVICE_VAR constexpr auto TRUNCATION_RISK = auimpl::TRUNCATION_RISK;
 AU_DEVICE_VAR constexpr auto ALL_RISKS = OVERFLOW_RISK | TRUNCATION_RISK;
 
 // `IsConversionRiskPolicy<T>` checks whether `T` is a conversion risk policy type.  For now, this
@@ -7960,14 +8012,14 @@ AU_DEVICE_VAR constexpr auto ALL_RISKS = OVERFLOW_RISK | TRUNCATION_RISK;
 template <typename T>
 struct IsConversionRiskPolicy : std::false_type {};
 template <uint8_t RiskFlags>
-struct IsConversionRiskPolicy<detail::CheckTheseRisks<detail::RiskSet<RiskFlags>>>
+struct IsConversionRiskPolicy<auimpl::CheckTheseRisks<auimpl::RiskSet<RiskFlags>>>
     : std::true_type {};
 
 //
 // "Main" conversion policy section.
 //
 
-namespace detail {
+namespace auimpl {
 // Chosen so as to allow populating a `QuantityI32<Hertz>` with an input in MHz.
 constexpr auto OVERFLOW_THRESHOLD = mag<2'147>();
 
@@ -7984,10 +8036,10 @@ struct SettingPureRealFromMixedReal
 template <typename T>
 AU_DEVICE_FUNC constexpr bool meets_threshold(T x) {
     constexpr auto threshold_result = get_value_result<T>(OVERFLOW_THRESHOLD);
-    static_assert(threshold_result.outcome == MagRepresentationOutcome::ERR_CANNOT_FIT ||
-                      threshold_result.outcome == MagRepresentationOutcome::OK,
+    static_assert(threshold_result.outcome == MagRepresentationOutcome::kErrCannotFit ||
+                      threshold_result.outcome == MagRepresentationOutcome::kOk,
                   "Overflow threshold must be a valid representation");
-    const auto threshold = (threshold_result.outcome == MagRepresentationOutcome::ERR_CANNOT_FIT)
+    const auto threshold = (threshold_result.outcome == MagRepresentationOutcome::kErrCannotFit)
                                ? std::numeric_limits<T>::max()
                                : threshold_result.value;
     if (Less{}(x, T{0})) {
@@ -8064,11 +8116,11 @@ using ImplicitConversionPolicy =
     stdx::conjunction<PassesConversionRiskCheck<CastStrategy, Rep, ScaleFactor, SourceRep>,
                       stdx::negation<SettingPureRealFromMixedReal<Rep, SourceRep>>>;
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <typename Rep, typename ScaleFactor>
 struct ImplicitRepPermitted
-    : detail::ImplicitConversionPolicy<
+    : auimpl::ImplicitConversionPolicy<
 
           // NOTE: pardon the confusing terminology!  Seeing `ImplicitConversionPolicy`, one might
           // expect to see `UseImplicitConversion` rather than `UseStaticCast` (because of the word
@@ -8076,7 +8128,7 @@ struct ImplicitRepPermitted
           // applies to our `.in` and `.as` functions, which always use `static_cast`.  The
           // "implicit conversion" referred to by `UseImplicitConversion` is only used for the
           // (implicit) _constructor_.
-          detail::UseStaticCast,
+          auimpl::UseStaticCast,
 
           Rep,
           ScaleFactor,
@@ -8101,12 +8153,12 @@ struct ConstructionPolicy {
     // build in this hard error for safety.  Here, we need a soft error, so we do the dimension
     // check manually below.
     template <typename SourceUnit>
-    using ScaleFactor = MagQuotient<detail::MagT<SourceUnit>, detail::MagT<Unit>>;
+    using ScaleFactor = MagQuotient<auimpl::MagT<SourceUnit>, auimpl::MagT<Unit>>;
 
     template <typename SourceUnit, typename SourceRep>
     using PermitImplicitFrom =
         stdx::conjunction<HasSameDimension<Unit, SourceUnit>,
-                          detail::ImplicitConversionPolicy<detail::UseImplicitConversion,
+                          auimpl::ImplicitConversionPolicy<auimpl::UseImplicitConversion,
                                                            Rep,
                                                            ScaleFactor<SourceUnit>,
                                                            SourceRep>>;
@@ -8163,11 +8215,11 @@ struct AreQuantityTypesEquivalent;
 template <typename T>
 struct CorrespondingQuantity {};
 
-namespace detail {
+namespace auimpl {
 template <typename T>
 using CorrespondingQuantityType =
     Quantity<typename CorrespondingQuantity<T>::Unit, typename CorrespondingQuantity<T>::Rep>;
-}  // namespace detail
+}  // namespace auimpl
 
 // Redirect various cvref-qualified specializations to the "main" specialization.
 //
@@ -8189,7 +8241,7 @@ struct CorrespondingQuantity<const T &> : CorrespondingQuantity<T> {};
 // `as_quantity()` is SFINAE-friendly: we can use it to constrain templates to types `T` which are
 // exactly equivalent to some Quantity type.
 template <typename T>
-AU_DEVICE_FUNC constexpr auto as_quantity(T &&x) -> detail::CorrespondingQuantityType<T> {
+AU_DEVICE_FUNC constexpr auto as_quantity(T &&x) -> auimpl::CorrespondingQuantityType<T> {
     using Q = CorrespondingQuantity<T>;
     static_assert(IsUnit<typename Q::Unit>{}, "No Quantity corresponding to type");
 
@@ -8214,13 +8266,26 @@ AU_DEVICE_FUNC constexpr T as_raw_number(T x) {
     return x;
 }
 
-namespace detail {
+namespace auimpl {
 // We implement `Quantity` comparisons by converting to a common unit, and comparing the values
 // stored in the underlying Rep types.  This means we need to know the _sign_ of that common unit,
 // so we can know which order to pass those underlying values (it gets reversed for negative units).
 template <typename SignMag, typename Op>
 struct SignAwareComparison;
-}  // namespace detail
+
+// Forbid integer division of quantities, unless their units are quantity-equivalent.
+template <typename U, typename R, typename OtherUnit, typename OtherRep>
+AU_DEVICE_FUNC constexpr void warn_if_integer_division() {
+    constexpr bool uses_integer_division =
+        (std::is_integral<R>::value && std::is_integral<OtherRep>::value);
+    constexpr bool are_units_quantity_equivalent = AreUnitsQuantityEquivalent<U, OtherUnit>::value;
+    static_assert(are_units_quantity_equivalent || !uses_integer_division,
+                  "Integer division forbidden.  See "
+                  "<https://aurora-opensource.github.io/au/main/troubleshooting/"
+                  "#integer-division-forbidden> for more details about the risks, "
+                  "and your options to resolve this error.");
+}
+}  // namespace auimpl
 
 template <typename UnitT, typename RepT>
 class Quantity {
@@ -8233,12 +8298,12 @@ class Quantity {
     using Sign = UnitSign<UnitT>;
 
     // Not strictly necessary, but we want to keep each comparator implementation to one line.
-    using Eq = detail::SignAwareComparison<Sign, detail::Equal>;
-    using Ne = detail::SignAwareComparison<Sign, detail::NotEqual>;
-    using Lt = detail::SignAwareComparison<Sign, detail::Less>;
-    using Le = detail::SignAwareComparison<Sign, detail::LessEqual>;
-    using Gt = detail::SignAwareComparison<Sign, detail::Greater>;
-    using Ge = detail::SignAwareComparison<Sign, detail::GreaterEqual>;
+    using Eq = auimpl::SignAwareComparison<Sign, auimpl::Equal>;
+    using Ne = auimpl::SignAwareComparison<Sign, auimpl::NotEqual>;
+    using Lt = auimpl::SignAwareComparison<Sign, auimpl::Less>;
+    using Le = auimpl::SignAwareComparison<Sign, auimpl::LessEqual>;
+    using Gt = auimpl::SignAwareComparison<Sign, auimpl::Greater>;
+    using Ge = auimpl::SignAwareComparison<Sign, auimpl::GreaterEqual>;
 
  public:
     using Rep = RepT;
@@ -8254,7 +8319,7 @@ class Quantity {
     AU_DEVICE_FUNC constexpr Quantity(
         const Quantity<OtherUnit, OtherRep> &other)  // NOLINT(runtime/explicit)
         // `ignore(ALL_RISKS)` because we already determined that this implicit conversion is OK.
-        : value_{other.template in_impl<detail::UseImplicitConversion, Rep>(UnitT{},
+        : value_{other.template in_impl<auimpl::UseImplicitConversion, Rep>(UnitT{},
                                                                             ignore(ALL_RISKS))} {}
 
     // EXPLICIT constructor for another Quantity of the same Dimension.
@@ -8284,7 +8349,7 @@ class Quantity {
     // Implicit construction from any exactly-equivalent type.
     template <
         typename T,
-        std::enable_if_t<std::is_convertible<detail::CorrespondingQuantityType<T>, Quantity>::value,
+        std::enable_if_t<std::is_convertible<auimpl::CorrespondingQuantityType<T>, Quantity>::value,
                          int> = 0>
     AU_DEVICE_FUNC constexpr Quantity(T &&x) : Quantity{as_quantity(std::forward<T>(x))} {}
 
@@ -8293,8 +8358,8 @@ class Quantity {
               typename RiskPolicyT = decltype(check_for(ALL_RISKS)),
               std::enable_if_t<IsConversionRiskPolicy<RiskPolicyT>::value, int> = 0>
     AU_DEVICE_FUNC constexpr auto as(RiskPolicyT policy = RiskPolicyT{}) const {
-        using ActualRep = detail::ResolveSameRep<Rep, NewRep>;
-        return make_quantity<Unit>(in_impl<detail::UseStaticCast, ActualRep>(Unit{}, policy));
+        using ActualRep = auimpl::ResolveSameRep<Rep, NewRep>;
+        return make_quantity<Unit>(in_impl<auimpl::UseStaticCast, ActualRep>(Unit{}, policy));
     }
 
     // `q.as<Rep>(new_unit)`, or `q.as<Rep>(new_unit, risk_policy)`
@@ -8303,16 +8368,16 @@ class Quantity {
               typename RiskPolicyT = decltype(check_for(ALL_RISKS)),
               std::enable_if_t<!IsConversionRiskPolicy<NewUnitSlot>::value, int> = 0>
     AU_DEVICE_FUNC constexpr auto as(NewUnitSlot u, RiskPolicyT policy = RiskPolicyT{}) const {
-        using ActualRep = detail::ResolveSameRep<Rep, NewRep>;
+        using ActualRep = auimpl::ResolveSameRep<Rep, NewRep>;
         return make_quantity<AssociatedUnit<NewUnitSlot>>(
-            in_impl<detail::UseStaticCast, ActualRep>(u, policy));
+            in_impl<auimpl::UseStaticCast, ActualRep>(u, policy));
     }
 
     // `q.as(new_unit)`, or `q.as(new_unit, risk_policy)`
     template <typename NewUnitSlot, typename RiskPolicyT = decltype(check_for(ALL_RISKS))>
     AU_DEVICE_FUNC constexpr auto as(NewUnitSlot u, RiskPolicyT policy = RiskPolicyT{}) const {
         return make_quantity<AssociatedUnit<NewUnitSlot>>(
-            in_impl<detail::UseStaticCast, void>(u, policy));
+            in_impl<auimpl::UseStaticCast, void>(u, policy));
     }
 
     // `q.in<Rep>(new_unit)`, or `q.in<Rep>(new_unit, risk_policy)`
@@ -8320,14 +8385,14 @@ class Quantity {
               typename NewUnitSlot,
               typename RiskPolicyT = decltype(check_for(ALL_RISKS))>
     AU_DEVICE_FUNC constexpr auto in(NewUnitSlot u, RiskPolicyT policy = RiskPolicyT{}) const {
-        using ActualRep = detail::ResolveSameRep<Rep, NewRep>;
-        return in_impl<detail::UseStaticCast, ActualRep>(u, policy);
+        using ActualRep = auimpl::ResolveSameRep<Rep, NewRep>;
+        return in_impl<auimpl::UseStaticCast, ActualRep>(u, policy);
     }
 
     // `q.in(new_unit)`, or `q.in(new_unit, risk_policy)`
     template <typename NewUnitSlot, typename RiskPolicyT = decltype(check_for(ALL_RISKS))>
     AU_DEVICE_FUNC constexpr auto in(NewUnitSlot u, RiskPolicyT policy = RiskPolicyT{}) const {
-        return in_impl<detail::UseStaticCast, void>(u, policy);
+        return in_impl<auimpl::UseStaticCast, void>(u, policy);
     }
 
     // "Forcing" conversions, which explicitly ignore safety checks for overflow and truncation.
@@ -8435,7 +8500,7 @@ class Quantity {
     }
 
 #if defined(__cpp_impl_three_way_comparison) && __cpp_impl_three_way_comparison >= 201907L
-    using Twc = detail::SignAwareComparison<Sign, detail::ThreeWayCompare>;
+    using Twc = auimpl::SignAwareComparison<Sign, auimpl::ThreeWayCompare>;
     friend AU_DEVICE_FUNC constexpr auto operator<=>(Quantity a, Quantity b) {
         return Twc{}(a.value_, b.value_);
     }
@@ -8451,49 +8516,6 @@ class Quantity {
                                              decltype(std::declval<RepT>() - std::declval<RepT>())>
     operator-(const Quantity &a, const Quantity &b) {
         return make_quantity<UnitT>(a.value_ - b.value_);
-    }
-
-    // Scalar multiplication.
-    template <typename T, typename = std::enable_if_t<IsProductValidRep<RepT, T>::value>>
-    friend AU_DEVICE_FUNC constexpr auto operator*(const Quantity &a, T s) {
-        return make_quantity<UnitT>(a.value_ * s);
-    }
-    template <typename T, typename = std::enable_if_t<IsProductValidRep<T, RepT>::value>>
-    friend AU_DEVICE_FUNC constexpr auto operator*(T s, const Quantity &a) {
-        return make_quantity<UnitT>(s * a.value_);
-    }
-
-    // Scalar division.
-    template <typename T, typename = std::enable_if_t<IsQuotientValidRep<RepT, T>::value>>
-    friend AU_DEVICE_FUNC constexpr auto operator/(const Quantity &a, T s) {
-        return make_quantity<UnitT>(a.value_ / s);
-    }
-    template <typename T, typename = std::enable_if_t<IsQuotientValidRep<T, RepT>::value>>
-    friend AU_DEVICE_FUNC constexpr auto operator/(T s, const Quantity &a) {
-        warn_if_integer_division<UnitProduct<>, T>();
-        return make_quantity<decltype(pow<-1>(unit))>(s / a.value_);
-    }
-
-    // Scaling by a Magnitude scales the unit.
-    //
-    // For (m / q) we also take the reciprocal of q's stored value.
-    template <typename... BPs>
-    friend AU_DEVICE_FUNC constexpr auto operator*(const Quantity &a, Magnitude<BPs...> m) {
-        return make_quantity<decltype(unit * m)>(a.value_);
-    }
-    template <typename... BPs>
-    friend AU_DEVICE_FUNC constexpr auto operator*(Magnitude<BPs...> m, const Quantity &a) {
-        return make_quantity<decltype(m * unit)>(a.value_);
-    }
-    template <typename... BPs>
-    friend AU_DEVICE_FUNC constexpr auto operator/(const Quantity &a, Magnitude<BPs...> m) {
-        return make_quantity<decltype(unit / m)>(a.value_);
-    }
-    template <typename... BPs>
-    friend AU_DEVICE_FUNC constexpr auto operator/(Magnitude<BPs...> m, const Quantity &a) {
-        static_assert(!std::is_integral<RepT>::value,
-                      "Dividing by an integer value disallowed: would almost always produce 0");
-        return make_quantity<decltype(m / unit)>(RepT{1} / a.value_);
     }
 
     // Multiplication for dimensioned quantities.
@@ -8512,7 +8534,7 @@ class Quantity {
     // See `operator*` above for why `q` is taken by reference and read via `data_in`.
     template <typename OtherUnit, typename OtherRep>
     AU_DEVICE_FUNC constexpr auto operator/(const Quantity<OtherUnit, OtherRep> &q) const {
-        warn_if_integer_division<OtherUnit, OtherRep>();
+        auimpl::warn_if_integer_division<UnitT, RepT, OtherUnit, OtherRep>();
         return make_quantity<UnitQuotient<Unit, OtherUnit>>(value_ / q.data_in(OtherUnit{}));
     }
 
@@ -8529,7 +8551,7 @@ class Quantity {
               typename OtherRep,
               typename Enable = EnableIfImplicitOkIs<true, OtherUnit, OtherRep>>
     AU_DEVICE_FUNC constexpr Quantity &operator=(Quantity<OtherUnit, OtherRep> other) & {
-        value_ = other.template in_impl<detail::UseImplicitConversion, detail::UnderlyingType<Rep>>(
+        value_ = other.template in_impl<auimpl::UseImplicitConversion, auimpl::UnderlyingType<Rep>>(
             Unit{}, check_for(ALL_RISKS));
         return *this;
     }
@@ -8546,7 +8568,7 @@ class Quantity {
               typename Enable = EnableIfImplicitOkIs<true, OtherUnit, OtherRep>,
               std::enable_if_t<IsView<R>::value, int> = 0>
     AU_DEVICE_FUNC constexpr Quantity &operator=(Quantity<OtherUnit, OtherRep> other) && {
-        value_ = other.template in_impl<detail::UseImplicitConversion, detail::UnderlyingType<Rep>>(
+        value_ = other.template in_impl<auimpl::UseImplicitConversion, auimpl::UnderlyingType<Rep>>(
             Unit{}, check_for(ALL_RISKS));
         return *this;
     }
@@ -8579,8 +8601,8 @@ class Quantity {
             IsValidRep<T>::value,
             "This overload is only for scalar mult/div-assignment with raw numeric types");
 
-        static_assert((!std::is_integral<detail::RealPart<Rep>>::value) ||
-                          std::is_integral<detail::RealPart<T>>::value,
+        static_assert((!std::is_integral<auimpl::RealPart<Rep>>::value) ||
+                          std::is_integral<auimpl::RealPart<T>>::value,
                       "We don't support compound mult/div of integral types by floating point");
     }
 
@@ -8634,11 +8656,11 @@ class Quantity {
     // Automatic conversion to any equivalent type that supports it.
     template <
         typename T,
-        std::enable_if_t<std::is_convertible<Quantity, detail::CorrespondingQuantityType<T>>::value,
+        std::enable_if_t<std::is_convertible<Quantity, auimpl::CorrespondingQuantityType<T>>::value,
                          int> = 0>
     AU_DEVICE_FUNC constexpr operator T() const {
         return CorrespondingQuantity<T>::construct_from_value(
-            detail::CorrespondingQuantityType<T>{*this}.in(
+            auimpl::CorrespondingQuantityType<T>{*this}.in(
                 typename CorrespondingQuantity<T>::Unit{}));
     }
 
@@ -8733,19 +8755,6 @@ class Quantity {
     friend class Quantity;
 
  private:
-    template <typename OtherUnit, typename OtherRep>
-    static AU_DEVICE_FUNC constexpr void warn_if_integer_division() {
-        constexpr bool uses_integer_division =
-            (std::is_integral<Rep>::value && std::is_integral<OtherRep>::value);
-        constexpr bool are_units_quantity_equivalent =
-            AreUnitsQuantityEquivalent<UnitT, OtherUnit>::value;
-        static_assert(are_units_quantity_equivalent || !uses_integer_division,
-                      "Integer division forbidden.  See "
-                      "<https://aurora-opensource.github.io/au/main/troubleshooting/"
-                      "#integer-division-forbidden> for more details about the risks, "
-                      "and your options to resolve this error.");
-    }
-
     template <typename CastStrategy,
               typename OtherRep,
               typename OtherUnitSlot,
@@ -8754,20 +8763,20 @@ class Quantity {
         using OtherUnit = AssociatedUnit<OtherUnitSlot>;
         static_assert(IsUnit<OtherUnit>::value, "Invalid type passed to unit slot");
 
-        using Op = detail::
+        using Op = auimpl::
             ConversionForRepsAndFactor<CastStrategy, Rep, OtherRep, UnitRatio<Unit, OtherUnit>>;
 
         constexpr bool should_check_overflow =
-            RiskPolicyT{}.should_check(detail::ConversionRisk::Overflow);
+            RiskPolicyT{}.should_check(auimpl::ConversionRisk::kOverflow);
         constexpr bool is_overflow_risk_ok = stdx::disjunction<
-            detail::OverflowRiskAcceptablyLow<Op>,
-            detail::PermitAsCarveOutForIntegerPromotion<OtherRep,
+            auimpl::OverflowRiskAcceptablyLow<Op>,
+            auimpl::PermitAsCarveOutForIntegerPromotion<OtherRep,
                                                         UnitRatio<Unit, OtherUnit>,
                                                         Rep>>::value;
 
         constexpr bool should_check_truncation =
-            RiskPolicyT{}.should_check(detail::ConversionRisk::Truncation);
-        constexpr bool is_truncation_risk_ok = detail::TruncationRiskAcceptablyLow<Op>::value;
+            RiskPolicyT{}.should_check(auimpl::ConversionRisk::kTruncation);
+        constexpr bool is_truncation_risk_ok = auimpl::TruncationRiskAcceptablyLow<Op>::value;
 
         constexpr bool is_overflow_only_unacceptable_risk =
             (should_check_overflow && !is_overflow_risk_ok && is_truncation_risk_ok);
@@ -8799,18 +8808,79 @@ class Quantity {
     Rep value_{};
 };
 
+// Scalar multiplication.
+//
+// These are function templates, rather than hidden friends of `Quantity`, because each hidden
+// friend makes every new `Quantity` specialization more expensive to instantiate (see
+// "au/wrapper_operations.hh").
+template <typename U,
+          typename R,
+          typename T,
+          typename = std::enable_if_t<IsProductValidRep<R, T>::value>>
+AU_DEVICE_FUNC constexpr auto operator*(const Quantity<U, R> &a, T s) {
+    return make_quantity<U>(a.data_in(U{}) * s);
+}
+template <typename T,
+          typename U,
+          typename R,
+          typename = std::enable_if_t<IsProductValidRep<T, R>::value>>
+AU_DEVICE_FUNC constexpr auto operator*(T s, const Quantity<U, R> &a) {
+    return make_quantity<U>(s * a.data_in(U{}));
+}
+
+// Scalar division.
+template <typename U,
+          typename R,
+          typename T,
+          typename = std::enable_if_t<IsQuotientValidRep<R, T>::value>>
+AU_DEVICE_FUNC constexpr auto operator/(const Quantity<U, R> &a, T s) {
+    return make_quantity<U>(a.data_in(U{}) / s);
+}
+template <typename T,
+          typename U,
+          typename R,
+          typename = std::enable_if_t<IsQuotientValidRep<T, R>::value>>
+AU_DEVICE_FUNC constexpr auto operator/(T s, const Quantity<U, R> &a) {
+    auimpl::warn_if_integer_division<U, R, UnitProduct<>, T>();
+    return make_quantity<decltype(pow<-1>(U{}))>(s / a.data_in(U{}));
+}
+
+// Scaling by a Magnitude scales the unit.
+//
+// For (m / q) we also take the reciprocal of q's stored value.
+//
+// These are also function templates rather than hidden friends for the same reason as above.
+template <typename U, typename R, typename... BPs>
+AU_DEVICE_FUNC constexpr auto operator*(const Quantity<U, R> &a, Magnitude<BPs...> m) {
+    return make_quantity<decltype(U{} * m)>(a.data_in(U{}));
+}
+template <typename... BPs, typename U, typename R>
+AU_DEVICE_FUNC constexpr auto operator*(Magnitude<BPs...> m, const Quantity<U, R> &a) {
+    return make_quantity<decltype(m * U{})>(a.data_in(U{}));
+}
+template <typename U, typename R, typename... BPs>
+AU_DEVICE_FUNC constexpr auto operator/(const Quantity<U, R> &a, Magnitude<BPs...> m) {
+    return make_quantity<decltype(U{} / m)>(a.data_in(U{}));
+}
+template <typename... BPs, typename U, typename R>
+AU_DEVICE_FUNC constexpr auto operator/(Magnitude<BPs...> m, const Quantity<U, R> &a) {
+    static_assert(!std::is_integral<R>::value,
+                  "Dividing by an integer value disallowed: would almost always produce 0");
+    return make_quantity<decltype(m / U{})>(R{1} / a.data_in(U{}));
+}
+
 // Give more readable error messages when passing `Quantity` to a unit slot.
 template <typename U, typename R>
 struct AssociatedUnitImpl<Quantity<U, R>> {
     static_assert(
-        detail::AlwaysFalse<U, R>::value,
+        auimpl::AlwaysFalse<U, R>::value,
         "Can't pass `Quantity` to a unit slot (see: "
         "https://aurora-opensource.github.io/au/main/troubleshooting/#quantity-to-unit-slot)");
 };
 template <typename U, typename R>
 struct AssociatedUnitForPointsImpl<Quantity<U, R>> {
     static_assert(
-        detail::AlwaysFalse<U, R>::value,
+        auimpl::AlwaysFalse<U, R>::value,
         "Can't pass `Quantity` to a unit slot for points (see: "
         "https://aurora-opensource.github.io/au/main/troubleshooting/#quantity-to-unit-slot)");
 };
@@ -8909,7 +8979,7 @@ AU_DEVICE_FUNC constexpr auto rep_cast(Zero z) {
     return z;
 }
 
-namespace detail {
+namespace auimpl {
 
 // The identity on `T`, but only for a `T` we will accept as a `Rep`. `IsValidRep` excludes our own
 // units, quantities, and other monovalue types, which is what keeps these overloads from competing
@@ -8922,7 +8992,7 @@ using TypeIdentityIfValidRep = TypeIdentityIf<::au::IsValidRep, T>;
 template <typename M>
 using UnitForMagnitude = ComputeScaledUnit<UnitProduct<>, M>;
 
-}  // namespace detail
+}  // namespace auimpl
 
 //
 // Multiplication and division of raw numbers with Magnitudes.
@@ -8935,32 +9005,32 @@ using UnitForMagnitude = ComputeScaledUnit<UnitProduct<>, M>;
 // (N * M), for number N and magnitude M.
 template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr auto operator*(T x, Magnitude<BPs...>)
-    -> Quantity<detail::UnitForMagnitude<Magnitude<BPs...>>, detail::TypeIdentityIfValidRep<T>> {
-    return make_quantity<detail::UnitForMagnitude<Magnitude<BPs...>>>(x);
+    -> Quantity<auimpl::UnitForMagnitude<Magnitude<BPs...>>, auimpl::TypeIdentityIfValidRep<T>> {
+    return make_quantity<auimpl::UnitForMagnitude<Magnitude<BPs...>>>(x);
 }
 
 // (M * N), for number N and magnitude M.
 template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr auto operator*(Magnitude<BPs...>, T x)
-    -> Quantity<detail::UnitForMagnitude<Magnitude<BPs...>>, detail::TypeIdentityIfValidRep<T>> {
-    return make_quantity<detail::UnitForMagnitude<Magnitude<BPs...>>>(x);
+    -> Quantity<auimpl::UnitForMagnitude<Magnitude<BPs...>>, auimpl::TypeIdentityIfValidRep<T>> {
+    return make_quantity<auimpl::UnitForMagnitude<Magnitude<BPs...>>>(x);
 }
 
 // (N / M), for number N and magnitude M.
 template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr auto operator/(T x, Magnitude<BPs...>)
-    -> Quantity<detail::UnitForMagnitude<MagInverse<Magnitude<BPs...>>>,
-                detail::TypeIdentityIfValidRep<T>> {
-    return make_quantity<detail::UnitForMagnitude<MagInverse<Magnitude<BPs...>>>>(x);
+    -> Quantity<auimpl::UnitForMagnitude<MagInverse<Magnitude<BPs...>>>,
+                auimpl::TypeIdentityIfValidRep<T>> {
+    return make_quantity<auimpl::UnitForMagnitude<MagInverse<Magnitude<BPs...>>>>(x);
 }
 
 // (M / N), for number N and magnitude M.
 template <typename T, typename... BPs>
 AU_DEVICE_FUNC constexpr auto operator/(Magnitude<BPs...>, T x)
-    -> Quantity<detail::UnitForMagnitude<Magnitude<BPs...>>, detail::TypeIdentityIfValidRep<T>> {
+    -> Quantity<auimpl::UnitForMagnitude<Magnitude<BPs...>>, auimpl::TypeIdentityIfValidRep<T>> {
     static_assert(!std::is_integral<T>::value,
                   "Dividing by an integer value disallowed: would almost always produce 0");
-    return make_quantity<detail::UnitForMagnitude<Magnitude<BPs...>>>(T{1} / x);
+    return make_quantity<auimpl::UnitForMagnitude<Magnitude<BPs...>>>(T{1} / x);
 }
 
 template <typename UnitT>
@@ -8969,14 +9039,14 @@ struct QuantityMaker {
     static constexpr auto unit = Unit{};
 
     // lvalue: copy. (See `make_quantity` above.)
-    template <typename T, typename Rep = detail::NormalizeRep<std::decay_t<T>>>
+    template <typename T, typename Rep = auimpl::NormalizeRep<std::decay_t<T>>>
     AU_DEVICE_FUNC constexpr Quantity<UnitT, Rep> operator()(const T &value) const {
         return Quantity<Unit, Rep>{value};
     }
 
     // rvalue: move.
     template <typename T,
-              typename Rep = detail::NormalizeRep<std::decay_t<T>>,
+              typename Rep = auimpl::NormalizeRep<std::decay_t<T>>,
               typename = std::enable_if_t<!std::is_lvalue_reference<T>::value>>
     AU_DEVICE_FUNC constexpr Quantity<UnitT, Rep> operator()(T &&value) const {
         return Quantity<Unit, Rep>{std::move(value)};
@@ -8984,13 +9054,13 @@ struct QuantityMaker {
 
     template <typename U, typename R>
     AU_DEVICE_FUNC constexpr void operator()(Quantity<U, R>) const {
-        constexpr bool is_not_already_a_quantity = detail::AlwaysFalse<U, R>::value;
+        constexpr bool is_not_already_a_quantity = auimpl::AlwaysFalse<U, R>::value;
         static_assert(is_not_already_a_quantity, "Input to QuantityMaker is already a Quantity");
     }
 
     template <typename U, typename R>
     AU_DEVICE_FUNC constexpr void operator()(QuantityPoint<U, R>) const {
-        constexpr bool is_not_a_quantity_point = detail::AlwaysFalse<U, R>::value;
+        constexpr bool is_not_a_quantity_point = auimpl::AlwaysFalse<U, R>::value;
         static_assert(is_not_a_quantity_point, "Input to QuantityMaker is a QuantityPoint");
     }
 
@@ -9004,24 +9074,9 @@ struct QuantityMaker {
         return QuantityMaker<decltype(unit / m)>{};
     }
 
-    template <typename... BPs>
-    friend AU_DEVICE_FUNC constexpr auto operator*(Magnitude<BPs...> m, QuantityMaker) {
-        return QuantityMaker<decltype(m * unit)>{};
-    }
-
-    template <typename... BPs>
-    friend AU_DEVICE_FUNC constexpr auto operator/(Magnitude<BPs...> m, QuantityMaker) {
-        return QuantityMaker<decltype(m / unit)>{};
-    }
-
     template <typename DivisorUnit>
     AU_DEVICE_FUNC constexpr auto operator/(SingularNameFor<DivisorUnit>) const {
         return QuantityMaker<UnitQuotient<Unit, DivisorUnit>>{};
-    }
-
-    template <typename MultiplierUnit>
-    friend AU_DEVICE_FUNC constexpr auto operator*(SingularNameFor<MultiplierUnit>, QuantityMaker) {
-        return QuantityMaker<UnitProduct<MultiplierUnit, Unit>>{};
     }
 
     template <typename OtherUnit>
@@ -9034,6 +9089,21 @@ struct QuantityMaker {
         return QuantityMaker<UnitQuotient<Unit, OtherUnit>>{};
     }
 };
+
+template <typename... BPs, typename U>
+AU_DEVICE_FUNC constexpr auto operator*(Magnitude<BPs...> m, QuantityMaker<U>) {
+    return QuantityMaker<decltype(m * U{})>{};
+}
+
+template <typename... BPs, typename U>
+AU_DEVICE_FUNC constexpr auto operator/(Magnitude<BPs...> m, QuantityMaker<U>) {
+    return QuantityMaker<decltype(m / U{})>{};
+}
+
+template <typename MultiplierUnit, typename U>
+AU_DEVICE_FUNC constexpr auto operator*(SingularNameFor<MultiplierUnit>, QuantityMaker<U>) {
+    return QuantityMaker<UnitProduct<MultiplierUnit, U>>{};
+}
 
 template <typename U>
 struct AssociatedUnitImpl<QuantityMaker<U>> : stdx::type_identity<U> {};
@@ -9058,41 +9128,41 @@ AU_DEVICE_FUNC constexpr auto root(QuantityMaker<Unit>) {
 // Check conversion for overflow (implicit rep).
 template <typename U, typename R, typename TargetUnitSlot>
 AU_DEVICE_FUNC constexpr bool will_conversion_overflow(Quantity<U, R> q, TargetUnitSlot) {
-    using Op = detail::ConversionForRepsAndFactor<detail::UseStaticCast,
+    using Op = auimpl::ConversionForRepsAndFactor<auimpl::UseStaticCast,
                                                   R,
                                                   void,
                                                   UnitRatio<U, AssociatedUnit<TargetUnitSlot>>>;
-    return detail::would_value_overflow<Op>(q.in(U{}));
+    return auimpl::would_value_overflow<Op>(q.in(U{}));
 }
 
 // Check conversion for overflow (explicit rep).
 template <typename TargetRep, typename U, typename R, typename TargetUnitSlot>
 AU_DEVICE_FUNC constexpr bool will_conversion_overflow(Quantity<U, R> q, TargetUnitSlot) {
-    using Op = detail::ConversionForRepsAndFactor<detail::UseStaticCast,
+    using Op = auimpl::ConversionForRepsAndFactor<auimpl::UseStaticCast,
                                                   R,
                                                   TargetRep,
                                                   UnitRatio<U, AssociatedUnit<TargetUnitSlot>>>;
-    return detail::would_value_overflow<Op>(q.in(U{}));
+    return auimpl::would_value_overflow<Op>(q.in(U{}));
 }
 
 // Check conversion for truncation (implicit rep).
 template <typename U, typename R, typename TargetUnitSlot>
 AU_DEVICE_FUNC constexpr bool will_conversion_truncate(Quantity<U, R> q, TargetUnitSlot) {
-    using Op = detail::ConversionForRepsAndFactor<detail::UseStaticCast,
+    using Op = auimpl::ConversionForRepsAndFactor<auimpl::UseStaticCast,
                                                   R,
                                                   void,
                                                   UnitRatio<U, AssociatedUnit<TargetUnitSlot>>>;
-    return detail::TruncationRiskFor<Op>::would_value_truncate(q.in(U{}));
+    return auimpl::TruncationRiskFor<Op>::would_value_truncate(q.in(U{}));
 }
 
 // Check conversion for truncation (explicit rep).
 template <typename TargetRep, typename U, typename R, typename TargetUnitSlot>
 AU_DEVICE_FUNC constexpr bool will_conversion_truncate(Quantity<U, R> q, TargetUnitSlot) {
-    using Op = detail::ConversionForRepsAndFactor<detail::UseStaticCast,
+    using Op = auimpl::ConversionForRepsAndFactor<auimpl::UseStaticCast,
                                                   R,
                                                   TargetRep,
                                                   UnitRatio<U, AssociatedUnit<TargetUnitSlot>>>;
-    return detail::TruncationRiskFor<Op>::would_value_truncate(q.in(U{}));
+    return auimpl::TruncationRiskFor<Op>::would_value_truncate(q.in(U{}));
 }
 
 // Check for any lossiness in conversion (implicit rep).
@@ -9111,7 +9181,7 @@ AU_DEVICE_FUNC constexpr bool is_conversion_lossy(Quantity<U, R> q, TargetUnitSl
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Comparing and/or combining Quantities of different types.
 
-namespace detail {
+namespace auimpl {
 // Forward declaration; defined below, alongside the addition/subtraction helpers.
 template <typename OtherR, typename TargetUnit, typename U, typename R>
 AU_DEVICE_FUNC constexpr decltype(auto) ref_or_scaled_copy(TargetUnit, const Quantity<U, R> &q);
@@ -9157,35 +9227,35 @@ AU_DEVICE_FUNC constexpr auto convert_and_compare(const Quantity<U1, R1> &q1,
                                                   const Quantity<U2, R2> &q2) {
     return ConvertAndCompare<Op, U1, U2, R1, R2>::compare(q1, q2);
 }
-}  // namespace detail
+}  // namespace auimpl
 
 // Comparison functions for compatible Quantity types.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr bool operator==(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
-    return detail::convert_and_compare<detail::Equal>(q1, q2);
+    return auimpl::convert_and_compare<auimpl::Equal>(q1, q2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr bool operator!=(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
-    return detail::convert_and_compare<detail::NotEqual>(q1, q2);
+    return auimpl::convert_and_compare<auimpl::NotEqual>(q1, q2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr bool operator<(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
-    return detail::convert_and_compare<detail::Less>(q1, q2);
+    return auimpl::convert_and_compare<auimpl::Less>(q1, q2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr bool operator<=(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
-    return detail::convert_and_compare<detail::LessEqual>(q1, q2);
+    return auimpl::convert_and_compare<auimpl::LessEqual>(q1, q2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr bool operator>(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
-    return detail::convert_and_compare<detail::Greater>(q1, q2);
+    return auimpl::convert_and_compare<auimpl::Greater>(q1, q2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr bool operator>=(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
-    return detail::convert_and_compare<detail::GreaterEqual>(q1, q2);
+    return auimpl::convert_and_compare<auimpl::GreaterEqual>(q1, q2);
 }
 
-namespace detail {
+namespace auimpl {
 
 //
 // The explicit rep in which to *host* an operand's unit conversion, or `void` for implicit rep.
@@ -9270,20 +9340,20 @@ AU_DEVICE_FUNC constexpr decltype(auto) ref_or_scaled_copy(TargetUnit, const Qua
     return RefOrScaledCopy<OtherR, TargetUnit, U, R>{}(q);
 }
 
-}  // namespace detail
+}  // namespace auimpl
 
 // Addition and subtraction functions for compatible Quantity types.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator+(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
     using U = CommonUnit<U1, U2>;
-    return make_quantity<U>(detail::ref_or_scaled_copy<R2>(U{}, q1) +
-                            detail::ref_or_scaled_copy<R1>(U{}, q2));
+    return make_quantity<U>(auimpl::ref_or_scaled_copy<R2>(U{}, q1) +
+                            auimpl::ref_or_scaled_copy<R1>(U{}, q2));
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator-(const Quantity<U1, R1> &q1, const Quantity<U2, R2> &q2) {
     using U = CommonUnit<U1, U2>;
-    return make_quantity<U>(detail::ref_or_scaled_copy<R2>(U{}, q1) -
-                            detail::ref_or_scaled_copy<R1>(U{}, q2));
+    return make_quantity<U>(auimpl::ref_or_scaled_copy<R2>(U{}, q1) -
+                            auimpl::ref_or_scaled_copy<R1>(U{}, q2));
 }
 
 // Comparison of `Zero` with Quantity-equivalent types.
@@ -9420,7 +9490,7 @@ AU_DEVICE_FUNC constexpr auto operator>=(QLike q1, Quantity<U, R> q2)
     return as_quantity(q1) >= q2;
 }
 
-namespace detail {
+namespace auimpl {
 template <typename Op>
 struct SignAwareComparison<Magnitude<>, Op> {
     template <typename T1, typename T2>
@@ -9436,13 +9506,13 @@ struct SignAwareComparison<Magnitude<Negative>, Op> {
         return Op{}(rhs, lhs);
     }
 };
-}  // namespace detail
+}  // namespace auimpl
 
 #if defined(__cpp_impl_three_way_comparison) && __cpp_impl_three_way_comparison >= 201907L
 template <typename U1, typename R1, typename U2, typename R2>
 AU_DEVICE_FUNC constexpr auto operator<=>(const Quantity<U1, R1> &lhs,
                                           const Quantity<U2, R2> &rhs) {
-    return detail::convert_and_compare<detail::ThreeWayCompare>(lhs, rhs);
+    return auimpl::convert_and_compare<auimpl::ThreeWayCompare>(lhs, rhs);
 }
 #endif
 
@@ -9570,79 +9640,39 @@ struct common_type<au::Quantity<U1, R1>, au::Quantity<U2, R2>>
 // For mixins that compose with something that is _not_ a unit wrapper --- e.g., a raw number, or a
 // magnitude --- this is all they need.  Other mixins compose with _other unit wrappers_, and these
 // take two more template parameters: the wrapper we're composing with, and the resulting wrapper.
+//
+// The mixins themselves are empty "tag" base classes.  The operations they enable are function
+// templates at namespace scope, each constrained to apply only to wrappers that inherit the
+// corresponding tag.  Argument dependent lookup still finds these operations, because the namespace
+// of a base class is an associated namespace of its derived class.
+//
+// We deliberately avoid the more traditional "hidden friend" approach.  Every time the compiler
+// instantiates a class template with friend functions, it checks each friend declaration against
+// _all_ same-named functions already declared in the enclosing namespace.  This makes the cost of
+// each new wrapper specialization grow with the number of specializations already instantiated: a
+// quadratic compile time cost, which can become severe for translation units that use many distinct
+// units (for example, many distinct unit literals).
+//
+// The operations live in their own namespace, so that they only participate in overload resolution
+// for types that inherit one of these mixins.  We re-export the mixin names into `au::auimpl`.
 
 namespace au {
-namespace detail {
+namespace auimpl {
+namespace wrapper_ops {
 
-// (Note: `TypeIdentityIfValidRep`, which these mixins use, lives in "au/quantity.hh".)
+// (Note: `TypeIdentityIfValidRep`, which these operations use, lives in "au/quantity.hh".)
 
 //
 // A mixin that enables turning a raw number into a Quantity by multiplying or dividing.
 //
 template <template <typename U> class UnitWrapper, typename Unit>
-struct MakesQuantityFromNumber {
-    // (N * W), for number N and wrapper W.
-    template <typename T>
-    friend constexpr auto operator*(T x, UnitWrapper<Unit>)
-        -> Quantity<Unit, TypeIdentityIfValidRep<T>> {
-        return make_quantity<Unit>(x);
-    }
-
-    // (W * N), for number N and wrapper W.
-    template <typename T>
-    friend constexpr auto operator*(UnitWrapper<Unit>, T x)
-        -> Quantity<Unit, TypeIdentityIfValidRep<T>> {
-        return make_quantity<Unit>(x);
-    }
-
-    // (N / W), for number N and wrapper W.
-    template <typename T>
-    friend constexpr auto operator/(T x, UnitWrapper<Unit>)
-        -> Quantity<UnitInverse<Unit>, TypeIdentityIfValidRep<T>> {
-        return make_quantity<UnitInverse<Unit>>(x);
-    }
-
-    // (W / N), for number N and wrapper W.
-    template <typename T>
-    friend constexpr auto operator/(UnitWrapper<Unit>, T x)
-        -> Quantity<Unit, TypeIdentityIfValidRep<T>> {
-        static_assert(!std::is_integral<T>::value,
-                      "Dividing by an integer value disallowed: would almost always produce 0");
-        return make_quantity<Unit>(T{1} / x);
-    }
-};
+struct MakesQuantityFromNumber {};
 
 //
 // A mixin that enables scaling the units of a Quantity by multiplying or dividing.
 //
 template <template <typename U> class UnitWrapper, typename Unit>
-struct ScalesQuantity {
-    // (W * Q), for wrapper W and quantity Q.
-    template <typename U, typename R>
-    friend constexpr auto operator*(UnitWrapper<Unit>, Quantity<U, R> q) {
-        return make_quantity<UnitProduct<Unit, U>>(q.in(U{}));
-    }
-
-    // (Q * W), for wrapper W and quantity Q.
-    template <typename U, typename R>
-    friend constexpr auto operator*(Quantity<U, R> q, UnitWrapper<Unit>) {
-        return make_quantity<UnitProduct<U, Unit>>(q.in(U{}));
-    }
-
-    // (Q / W), for wrapper W and quantity Q.
-    template <typename U, typename R>
-    friend constexpr auto operator/(Quantity<U, R> q, UnitWrapper<Unit>) {
-        return make_quantity<UnitQuotient<U, Unit>>(q.in(U{}));
-    }
-
-    // (W / Q), for wrapper W and quantity Q.
-    template <typename U, typename R>
-    friend constexpr auto operator/(UnitWrapper<Unit>, Quantity<U, R> q) {
-        static_assert(!std::is_integral<R>::value,
-                      "Dividing by an integer value disallowed: would almost always produce 0");
-        return make_quantity<UnitQuotient<Unit, U>>(R{1} / q.in(U{}));
-    }
-};
+struct ScalesQuantity {};
 
 // A mixin to compose `op(U, O)` into a new unit wrapper, for "main" wrapper `U` and "other" wrapper
 // `O`.  (Implementation detail helper for `ComposesWith`.)
@@ -9652,21 +9682,7 @@ template <template <typename U> class UnitWrapper,
           class OtherWrapper,
           template <typename U>
           class ResultWrapper>
-struct PrecomposesWith {
-    // (U * O), for "main" wrapper U and "other" wrapper O.
-    template <typename U>
-    friend constexpr ResultWrapper<UnitProduct<Unit, U>> operator*(UnitWrapper<Unit>,
-                                                                   OtherWrapper<U>) {
-        return {};
-    }
-
-    // (U / O), for "main" wrapper U and "other" wrapper O.
-    template <typename U>
-    friend constexpr ResultWrapper<UnitQuotient<Unit, U>> operator/(UnitWrapper<Unit>,
-                                                                    OtherWrapper<U>) {
-        return {};
-    }
-};
+struct PrecomposesWith {};
 
 // A mixin to compose `op(O, U)` into a new unit wrapper, for "main" wrapper `U` and "other" wrapper
 // `O`.  (Implementation detail helper for `ComposesWith`.)
@@ -9676,30 +9692,7 @@ template <template <typename U> class UnitWrapper,
           class OtherWrapper,
           template <typename U>
           class ResultWrapper>
-struct PostcomposesWith {
-    // (O * U), for "main" wrapper U and "other" wrapper O.
-    template <typename U>
-    friend constexpr ResultWrapper<UnitProduct<U, Unit>> operator*(OtherWrapper<U>,
-                                                                   UnitWrapper<Unit>) {
-        return {};
-    }
-
-    // (O / U), for "main" wrapper U and "other" wrapper O.
-    template <typename U>
-    friend constexpr ResultWrapper<UnitQuotient<U, Unit>> operator/(OtherWrapper<U>,
-                                                                    UnitWrapper<Unit>) {
-        return {};
-    }
-};
-
-// An empty version of `PostcomposesWith` for when `UnitWrapper` is the same as `OtherWrapper`.
-// In this case, if we left it non-empty, the definitions would be ambiguous/redundant with the ones
-// in `PrecoposesWith`.
-template <template <typename U> class UnitWrapper,
-          typename Unit,
-          template <typename U>
-          class ResultWrapper>
-struct PostcomposesWith<UnitWrapper, Unit, UnitWrapper, ResultWrapper> {};
+struct PostcomposesWith {};
 
 //
 // A mixin to compose two unit wrappers into a new unit wrapper.
@@ -9717,61 +9710,300 @@ struct ComposesWith : PrecomposesWith<UnitWrapper, Unit, OtherWrapper, ResultWra
 // A mixin to enable scaling a unit wrapper by a magnitude.
 //
 template <template <typename U> class UnitWrapper, typename Unit>
-struct CanScaleByMagnitude {
-    // (M * W), for magnitude M and wrapper W.
-    template <typename... BPs>
-    friend constexpr auto operator*(Magnitude<BPs...> m, UnitWrapper<Unit>) {
-        return UnitWrapper<decltype(Unit{} * m)>{};
-    }
-
-    // (W * M), for magnitude M and wrapper W.
-    template <typename... BPs>
-    friend constexpr auto operator*(UnitWrapper<Unit>, Magnitude<BPs...> m) {
-        return UnitWrapper<decltype(Unit{} * m)>{};
-    }
-
-    // (M / W), for magnitude M and wrapper W.
-    template <typename... BPs>
-    friend constexpr auto operator/(Magnitude<BPs...> m, UnitWrapper<Unit>) {
-        return UnitWrapper<decltype(UnitInverse<Unit>{} * m)>{};
-    }
-
-    // (W / M), for magnitude M and wrapper W.
-    template <typename... BPs>
-    friend constexpr auto operator/(UnitWrapper<Unit>, Magnitude<BPs...> m) {
-        return UnitWrapper<decltype(Unit{} / m)>{};
-    }
-
-    // (0 * W) and (W * 0), for wrapper W.
-    friend constexpr Zero operator*(Zero, UnitWrapper<Unit>) { return {}; }
-    friend constexpr Zero operator*(UnitWrapper<Unit>, Zero) { return {}; }
-
-    // Unary Plus and Negation.
-    friend constexpr auto operator+(UnitWrapper<Unit> u) { return u; }
-    friend constexpr auto operator-(UnitWrapper<Unit>) {
-        return UnitWrapper<decltype(Unit{} * (-mag<1>()))>{};
-    }
-};
+struct CanScaleByMagnitude {};
 
 //
 // A mixin to enable raising a unit wrapper to a rational power.
 //
 template <template <typename U> class UnitWrapper, typename Unit>
-struct SupportsRationalPowers {
-    // (W^N), for wrapper W and integer N.
-    template <std::intmax_t N>
-    friend constexpr auto pow(UnitWrapper<Unit>) {
-        return UnitWrapper<UnitPower<Unit, N>>{};
-    }
+struct SupportsRationalPowers {};
 
-    // (W^(1/N)), for wrapper W and integer N.
-    template <std::intmax_t N>
-    friend constexpr auto root(UnitWrapper<Unit>) {
-        return UnitWrapper<UnitPower<Unit, 1, N>>{};
-    }
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// Constraint helpers.
+
+template <template <typename U> class W, typename Unit>
+using EnableIfMakesQuantityFromNumber =
+    std::enable_if_t<std::is_base_of<MakesQuantityFromNumber<W, Unit>, W<Unit>>::value>;
+
+template <template <typename U> class W, typename Unit>
+using EnableIfScalesQuantity =
+    std::enable_if_t<std::is_base_of<ScalesQuantity<W, Unit>, W<Unit>>::value>;
+
+template <template <typename U> class W, typename Unit>
+using EnableIfCanScaleByMagnitude =
+    std::enable_if_t<std::is_base_of<CanScaleByMagnitude<W, Unit>, W<Unit>>::value>;
+
+template <template <typename U> class W, typename Unit>
+using EnableIfSupportsRationalPowers =
+    std::enable_if_t<std::is_base_of<SupportsRationalPowers<W, Unit>, W<Unit>>::value>;
+
+// A type to hold a single-parameter template, so we can compute it as the result of a metafunction.
+template <template <typename U> class W>
+struct WrapperTemplate {
+    template <typename U>
+    using Apply = W<U>;
 };
 
-}  // namespace detail
+// Find the `ResultWrapper` for composing `W<Unit>` with `O<U>`, by deducing it from the (unique)
+// matching base class.  If there is no such base, this is a substitution failure.
+template <template <typename U> class W,
+          typename Unit,
+          template <typename U>
+          class O,
+          template <typename U>
+          class R>
+WrapperTemplate<R> precompose_result(const volatile PrecomposesWith<W, Unit, O, R> *);
+template <template <typename U> class W,
+          typename Unit,
+          template <typename U>
+          class O,
+          template <typename U>
+          class R>
+WrapperTemplate<R> postcompose_result(const volatile PostcomposesWith<W, Unit, O, R> *);
+
+template <template <typename U> class W, typename Unit, template <typename U> class O>
+using PrecomposeResult = decltype(precompose_result<W, Unit, O>(std::declval<W<Unit> *>()));
+
+// When `W` and `O` are the same template, the "pre" composition already handles it, so we disable
+// the "post" composition to avoid ambiguity.
+template <template <typename U> class W, typename Unit, template <typename U> class O>
+using PostcomposeResult =
+    std::enable_if_t<!std::is_same<WrapperTemplate<W>, WrapperTemplate<O>>::value,
+                     decltype(postcompose_result<W, Unit, O>(std::declval<W<Unit> *>()))>;
+
+// The result wrapper for `op(L<UL>, R<UR>)`, where either `L` precomposes with `R`, or `R`
+// postcomposes with `L`.  The former takes precedence, if both are present.
+struct ComposeFallback {};
+struct ComposePreferred : ComposeFallback {};
+
+template <template <typename U> class L, typename UL, template <typename U> class R, typename UR>
+auto compose_result(ComposePreferred) -> PrecomposeResult<L, UL, R>;
+template <template <typename U> class L, typename UL, template <typename U> class R, typename UR>
+auto compose_result(ComposeFallback) -> PostcomposeResult<R, UR, L>;
+
+template <template <typename U> class L, typename UL, template <typename U> class R, typename UR>
+using ComposeResult = decltype(compose_result<L, UL, R, UR>(ComposePreferred{}));
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// `MakesQuantityFromNumber` operations.
+
+// (N * W), for number N and wrapper W.
+template <typename T,
+          template <typename U>
+          class W,
+          typename Unit,
+          typename = EnableIfMakesQuantityFromNumber<W, Unit>>
+constexpr auto operator*(T x, W<Unit>) -> Quantity<Unit, TypeIdentityIfValidRep<T>> {
+    return make_quantity<Unit>(x);
+}
+
+// (W * N), for number N and wrapper W.
+template <typename T,
+          template <typename U>
+          class W,
+          typename Unit,
+          typename = EnableIfMakesQuantityFromNumber<W, Unit>>
+constexpr auto operator*(W<Unit>, T x) -> Quantity<Unit, TypeIdentityIfValidRep<T>> {
+    return make_quantity<Unit>(x);
+}
+
+// (N / W), for number N and wrapper W.
+template <typename T,
+          template <typename U>
+          class W,
+          typename Unit,
+          typename = EnableIfMakesQuantityFromNumber<W, Unit>>
+constexpr auto operator/(T x, W<Unit>) -> Quantity<UnitInverse<Unit>, TypeIdentityIfValidRep<T>> {
+    return make_quantity<UnitInverse<Unit>>(x);
+}
+
+// (W / N), for number N and wrapper W.
+template <typename T,
+          template <typename U>
+          class W,
+          typename Unit,
+          typename = EnableIfMakesQuantityFromNumber<W, Unit>>
+constexpr auto operator/(W<Unit>, T x) -> Quantity<Unit, TypeIdentityIfValidRep<T>> {
+    static_assert(!std::is_integral<T>::value,
+                  "Dividing by an integer value disallowed: would almost always produce 0");
+    return make_quantity<Unit>(T{1} / x);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// `ScalesQuantity` operations.
+
+// (W * Q), for wrapper W and quantity Q.
+template <template <typename U> class W,
+          typename Unit,
+          typename U,
+          typename R,
+          typename = EnableIfScalesQuantity<W, Unit>>
+constexpr auto operator*(W<Unit>, Quantity<U, R> q) {
+    return make_quantity<UnitProduct<Unit, U>>(q.in(U{}));
+}
+
+// (Q * W), for wrapper W and quantity Q.
+template <template <typename U> class W,
+          typename Unit,
+          typename U,
+          typename R,
+          typename = EnableIfScalesQuantity<W, Unit>>
+constexpr auto operator*(Quantity<U, R> q, W<Unit>) {
+    return make_quantity<UnitProduct<U, Unit>>(q.in(U{}));
+}
+
+// (Q / W), for wrapper W and quantity Q.
+template <template <typename U> class W,
+          typename Unit,
+          typename U,
+          typename R,
+          typename = EnableIfScalesQuantity<W, Unit>>
+constexpr auto operator/(Quantity<U, R> q, W<Unit>) {
+    return make_quantity<UnitQuotient<U, Unit>>(q.in(U{}));
+}
+
+// (W / Q), for wrapper W and quantity Q.
+template <template <typename U> class W,
+          typename Unit,
+          typename U,
+          typename R,
+          typename = EnableIfScalesQuantity<W, Unit>>
+constexpr auto operator/(W<Unit>, Quantity<U, R> q) {
+    static_assert(!std::is_integral<R>::value,
+                  "Dividing by an integer value disallowed: would almost always produce 0");
+    return make_quantity<UnitQuotient<Unit, U>>(R{1} / q.in(U{}));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// `ComposesWith` operations.
+//
+// A single operator handles both "pre" composition (the left operand's wrapper declares that it
+// composes with the right operand's wrapper) and "post" composition (vice versa).  Separate
+// operators for each would be ambiguous with each other.
+
+// (L * R), for wrappers L and R, where one composes with the other.
+template <template <typename U> class L,
+          typename UL,
+          template <typename U>
+          class R,
+          typename UR,
+          typename Result = ComposeResult<L, UL, R, UR>>
+constexpr typename Result::template Apply<UnitProduct<UL, UR>> operator*(L<UL>, R<UR>) {
+    return {};
+}
+
+// (L / R), for wrappers L and R, where one composes with the other.
+template <template <typename U> class L,
+          typename UL,
+          template <typename U>
+          class R,
+          typename UR,
+          typename Result = ComposeResult<L, UL, R, UR>>
+constexpr typename Result::template Apply<UnitQuotient<UL, UR>> operator/(L<UL>, R<UR>) {
+    return {};
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// `CanScaleByMagnitude` operations.
+
+// (M * W), for magnitude M and wrapper W.
+template <template <typename U> class W,
+          typename Unit,
+          typename... BPs,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr auto operator*(Magnitude<BPs...> m, W<Unit>) {
+    return W<decltype(Unit{} * m)>{};
+}
+
+// (W * M), for magnitude M and wrapper W.
+template <template <typename U> class W,
+          typename Unit,
+          typename... BPs,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr auto operator*(W<Unit>, Magnitude<BPs...> m) {
+    return W<decltype(Unit{} * m)>{};
+}
+
+// (M / W), for magnitude M and wrapper W.
+template <template <typename U> class W,
+          typename Unit,
+          typename... BPs,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr auto operator/(Magnitude<BPs...> m, W<Unit>) {
+    return W<decltype(UnitInverse<Unit>{} * m)>{};
+}
+
+// (W / M), for magnitude M and wrapper W.
+template <template <typename U> class W,
+          typename Unit,
+          typename... BPs,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr auto operator/(W<Unit>, Magnitude<BPs...> m) {
+    return W<decltype(Unit{} / m)>{};
+}
+
+// (0 * W) and (W * 0), for wrapper W.
+template <template <typename U> class W,
+          typename Unit,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr Zero operator*(Zero, W<Unit>) {
+    return {};
+}
+template <template <typename U> class W,
+          typename Unit,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr Zero operator*(W<Unit>, Zero) {
+    return {};
+}
+
+// Unary Plus and Negation.
+template <template <typename U> class W,
+          typename Unit,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr auto operator+(W<Unit> u) {
+    return u;
+}
+template <template <typename U> class W,
+          typename Unit,
+          typename = EnableIfCanScaleByMagnitude<W, Unit>>
+constexpr auto operator-(W<Unit>) {
+    return W<decltype(Unit{} * (-mag<1>()))>{};
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// `SupportsRationalPowers` operations.
+
+// (W^N), for wrapper W and integer N.
+template <std::intmax_t N,
+          template <typename U>
+          class W,
+          typename Unit,
+          typename = EnableIfSupportsRationalPowers<W, Unit>>
+constexpr auto pow(W<Unit>) {
+    return W<UnitPower<Unit, N>>{};
+}
+
+// (W^(1/N)), for wrapper W and integer N.
+template <std::intmax_t N,
+          template <typename U>
+          class W,
+          typename Unit,
+          typename = EnableIfSupportsRationalPowers<W, Unit>>
+constexpr auto root(W<Unit>) {
+    return W<UnitPower<Unit, 1, N>>{};
+}
+
+}  // namespace wrapper_ops
+
+using wrapper_ops::CanScaleByMagnitude;
+using wrapper_ops::ComposesWith;
+using wrapper_ops::MakesQuantityFromNumber;
+using wrapper_ops::PostcomposesWith;
+using wrapper_ops::PrecomposesWith;
+using wrapper_ops::ScalesQuantity;
+using wrapper_ops::SupportsRationalPowers;
+
+}  // namespace auimpl
 }  // namespace au
 
 
@@ -9786,11 +10018,11 @@ namespace au {
 //     constexpr auto m = SymbolFor<Meters>{};
 //
 template <typename Unit>
-struct SymbolFor : detail::MakesQuantityFromNumber<SymbolFor, Unit>,
-                   detail::ScalesQuantity<SymbolFor, Unit>,
-                   detail::ComposesWith<SymbolFor, Unit, SymbolFor, SymbolFor>,
-                   detail::SupportsRationalPowers<SymbolFor, Unit>,
-                   detail::CanScaleByMagnitude<SymbolFor, Unit> {};
+struct SymbolFor : auimpl::MakesQuantityFromNumber<SymbolFor, Unit>,
+                   auimpl::ScalesQuantity<SymbolFor, Unit>,
+                   auimpl::ComposesWith<SymbolFor, Unit, SymbolFor, SymbolFor>,
+                   auimpl::SupportsRationalPowers<SymbolFor, Unit>,
+                   auimpl::CanScaleByMagnitude<SymbolFor, Unit> {};
 
 //
 // Create a unit symbol using the more fluent APIs that unit slots make possible.  For example:
@@ -10057,6 +10289,26 @@ AU_DEVICE_VAR constexpr auto h = SymbolFor<Hours>{};
 
 namespace au {
 
+namespace auimpl {
+template <MagRepresentationOutcome Outcome>
+using MagRepresentationOutcomeTag = std::integral_constant<MagRepresentationOutcome, Outcome>;
+
+// The outcome of representing the magnitude `M` exactly in `RealPart<T>`, as a tag type for
+// dispatch.
+//
+// We only compute this when `RealPart<T>` is arithmetic.  Other types get a tag that is not any
+// outcome.
+struct ExactValueOutcomeNotComputed {};
+template <typename T, typename M, bool IsArithmetic = std::is_arithmetic<RealPart<T>>::value>
+struct ExactValueOutcomeImpl : stdx::type_identity<ExactValueOutcomeNotComputed> {};
+template <typename T, typename M>
+struct ExactValueOutcomeImpl<T, M, true>
+    : stdx::type_identity<MagRepresentationOutcomeTag<get_value_result<RealPart<T>>(M{}).outcome>> {
+};
+template <typename T, typename M>
+using ExactValueOutcome = typename ExactValueOutcomeImpl<T, M>::type;
+}  // namespace auimpl
+
 //
 // A monovalue type to represent a constant value, including its units, if any.
 //
@@ -10070,14 +10322,14 @@ namespace au {
 // correctly representable value will succeed, and every unrepresentable conversion will fail.
 //
 template <typename Unit>
-struct Constant : detail::MakesQuantityFromNumber<Constant, Unit>,
-                  detail::ScalesQuantity<Constant, Unit>,
-                  detail::ComposesWith<Constant, Unit, Constant, Constant>,
-                  detail::ComposesWith<Constant, Unit, QuantityMaker, QuantityMaker>,
-                  detail::ComposesWith<Constant, Unit, SingularNameFor, SingularNameFor>,
-                  detail::ComposesWith<Constant, Unit, SymbolFor, Constant>,
-                  detail::SupportsRationalPowers<Constant, Unit>,
-                  detail::CanScaleByMagnitude<Constant, Unit> {
+struct Constant : auimpl::MakesQuantityFromNumber<Constant, Unit>,
+                  auimpl::ScalesQuantity<Constant, Unit>,
+                  auimpl::ComposesWith<Constant, Unit, Constant, Constant>,
+                  auimpl::ComposesWith<Constant, Unit, QuantityMaker, QuantityMaker>,
+                  auimpl::ComposesWith<Constant, Unit, SingularNameFor, SingularNameFor>,
+                  auimpl::ComposesWith<Constant, Unit, SymbolFor, Constant>,
+                  auimpl::SupportsRationalPowers<Constant, Unit>,
+                  auimpl::CanScaleByMagnitude<Constant, Unit> {
     // Convert this constant to a Quantity of the given rep.
     template <typename T>
     AU_DEVICE_FUNC constexpr auto as() const {
@@ -10103,20 +10355,8 @@ struct Constant : detail::MakesQuantityFromNumber<Constant, Unit>,
 
     // Convert this constant to a Quantity of the given unit and rep, following this risk policy.
     template <typename T, typename OtherUnit, typename RiskPolicyT>
-    AU_DEVICE_FUNC constexpr auto as(OtherUnit, RiskPolicyT) const {
-        constexpr auto this_value = make_quantity<Unit>(static_cast<T>(1));
-
-        constexpr bool has_unacceptable_overflow =
-            RiskPolicyT{}.should_check(detail::ConversionRisk::Overflow) &&
-            will_conversion_overflow<T>(this_value, OtherUnit{});
-        static_assert(!has_unacceptable_overflow, "Constant conversion known to overflow");
-
-        constexpr bool has_unacceptable_truncation =
-            RiskPolicyT{}.should_check(detail::ConversionRisk::Truncation) &&
-            will_conversion_truncate<T>(this_value, OtherUnit{});
-        static_assert(!has_unacceptable_truncation, "Constant conversion known to truncate");
-
-        return this_value.template as<T>(OtherUnit{}, ignore(ALL_RISKS));
+    AU_DEVICE_FUNC constexpr auto as(OtherUnit u, RiskPolicyT policy) const {
+        return make_quantity<AssociatedUnit<OtherUnit>>(in<T>(u, policy));
     }
 
     // Get the value of this constant in the given unit and rep, ignoring safety checks.
@@ -10138,8 +10378,12 @@ struct Constant : detail::MakesQuantityFromNumber<Constant, Unit>,
 
     // Get the value of this constant in the given unit and rep, following this risk policy.
     template <typename T, typename OtherUnit, typename RiskPolicyT>
-    AU_DEVICE_FUNC constexpr auto in(OtherUnit u, RiskPolicyT policy) const {
-        return as<T>(u, policy).in(u);
+    AU_DEVICE_FUNC constexpr auto in(OtherUnit, RiskPolicyT policy) const {
+        using TargetUnit = AssociatedUnit<OtherUnit>;
+        static_assert(IsUnit<TargetUnit>::value, "Invalid type passed to unit slot");
+
+        using Ratio = UnitRatio<Unit, TargetUnit>;
+        return in_impl<T, Ratio>(policy, auimpl::ExactValueOutcome<T, Ratio>{});
     }
 
     // Implicitly convert to any quantity type which passes safety checks.
@@ -10152,7 +10396,7 @@ struct Constant : detail::MakesQuantityFromNumber<Constant, Unit>,
     // `T` and unit `OtherUnit`.
     template <typename T, typename OtherUnit>
     static constexpr bool can_store_value_in(OtherUnit) {
-        return detail::IsUnitRatioRepresentableIn<T, Unit, AssociatedUnit<OtherUnit>>::value;
+        return auimpl::IsUnitRatioRepresentableIn<T, Unit, AssociatedUnit<OtherUnit>>::value;
     }
 
     // Implicitly convert to type with an exactly corresponding quantity that passes safety checks.
@@ -10165,26 +10409,37 @@ struct Constant : detail::MakesQuantityFromNumber<Constant, Unit>,
             typename CorrespondingQuantity<T>::Unit{});
     }
 
-    // Comparison with Zero.
-    //
-    // A Constant represents a value of 1 in its unit, which is never zero.
-    AU_DEVICE_FUNC friend constexpr bool operator==(Constant, Zero) { return false; }
-    AU_DEVICE_FUNC friend constexpr bool operator!=(Constant, Zero) { return true; }
-    AU_DEVICE_FUNC friend constexpr bool operator<(Constant, Zero) { return !is_positive(); }
-    AU_DEVICE_FUNC friend constexpr bool operator<=(Constant, Zero) { return !is_positive(); }
-    AU_DEVICE_FUNC friend constexpr bool operator>(Constant, Zero) { return is_positive(); }
-    AU_DEVICE_FUNC friend constexpr bool operator>=(Constant, Zero) { return is_positive(); }
-
-    AU_DEVICE_FUNC friend constexpr bool operator==(Zero, Constant) { return false; }
-    AU_DEVICE_FUNC friend constexpr bool operator!=(Zero, Constant) { return true; }
-    AU_DEVICE_FUNC friend constexpr bool operator<(Zero, Constant) { return is_positive(); }
-    AU_DEVICE_FUNC friend constexpr bool operator<=(Zero, Constant) { return is_positive(); }
-    AU_DEVICE_FUNC friend constexpr bool operator>(Zero, Constant) { return !is_positive(); }
-    AU_DEVICE_FUNC friend constexpr bool operator>=(Zero, Constant) { return !is_positive(); }
-
  private:
-    AU_DEVICE_FUNC static constexpr bool is_positive() {
-        return IsPositive<detail::MagT<Unit>>::value;
+    // General case: apply the conversion operation to the value `1`, following the risk policy.
+    //
+    // This is always correct, for any rep and any policy, but it can be expensive to compile.
+    template <typename T, typename Ratio, typename RiskPolicyT, typename OutcomeTag>
+    AU_DEVICE_FUNC static constexpr auto in_impl(RiskPolicyT, OutcomeTag) {
+        using Op = auimpl::ConversionForRepsAndFactor<auimpl::UseStaticCast, T, T, Ratio>;
+        constexpr auto one = static_cast<T>(1);
+
+        constexpr bool has_unacceptable_overflow =
+            RiskPolicyT{}.should_check(auimpl::ConversionRisk::kOverflow) &&
+            auimpl::would_value_overflow<Op>(one);
+        static_assert(!has_unacceptable_overflow, "Constant conversion known to overflow");
+
+        constexpr bool has_unacceptable_truncation =
+            RiskPolicyT{}.should_check(auimpl::ConversionRisk::kTruncation) &&
+            auimpl::TruncationRiskFor<Op>::would_value_truncate(one);
+        static_assert(!has_unacceptable_truncation, "Constant conversion known to truncate");
+
+        return Op::apply_to(one);
+    }
+
+    // Fast path: the exact value is representable in `RealPart<T>` (and therefore in `T`), so no
+    // policy can object to it.
+    //
+    // This is much cheaper to compile than the general case, which matters when a translation unit
+    // uses many distinct constants (e.g., unit literals).
+    template <typename T, typename Ratio, typename RiskPolicyT>
+    AU_DEVICE_FUNC static constexpr T in_impl(
+        RiskPolicyT, auimpl::MagRepresentationOutcomeTag<auimpl::MagRepresentationOutcome::kOk>) {
+        return static_cast<T>(auimpl::get_value_result<auimpl::RealPart<T>>(Ratio{}).value);
     }
 };
 
@@ -10214,7 +10469,7 @@ AU_DEVICE_FUNC constexpr bool operator==(Constant<U1>, Constant<U2>) {
 }
 template <typename U1, typename U2>
 AU_DEVICE_FUNC constexpr bool operator<(Constant<U1>, Constant<U2>) {
-    using SignU2 = Sign<detail::MagT<U2>>;
+    using SignU2 = Sign<auimpl::MagT<U2>>;
     using AbsU2 = decltype(U2{} * SignU2{});
     return UnitRatio<U1, AbsU2>{} < SignU2{};
 }
@@ -10288,7 +10543,7 @@ AU_DEVICE_FUNC constexpr auto operator>=(QLike q, Constant<U> c) -> decltype(as_
 #if defined(__cpp_impl_three_way_comparison) && __cpp_impl_three_way_comparison >= 201907L
 template <typename U1, typename U2>
 AU_DEVICE_FUNC constexpr std::strong_ordering operator<=>(Constant<U1>, Constant<U2>) {
-    using SignU2 = Sign<detail::MagT<U2>>;
+    using SignU2 = Sign<auimpl::MagT<U2>>;
     using AbsU2 = decltype(U2{} * SignU2{});
     return UnitRatio<U1, AbsU2>{} <=> SignU2{};
 }
@@ -10314,9 +10569,72 @@ AU_DEVICE_FUNC constexpr auto operator%(Constant<U1>, Constant<U2>) {
     // unit among all _unscaled_ input units.  Everything else is applied as a multiplicative
     // magnitude against this.
     using U = CommonUnit<U1, U2>;
-    using CommonUnscaled = CommonUnit<detail::UnscaledUnit<U1>, detail::UnscaledUnit<U2>>;
+    using CommonUnscaled = CommonUnit<auimpl::UnscaledUnit<U1>, auimpl::UnscaledUnit<U2>>;
     return make_constant(CommonUnscaled{}) * (UnitRatio<U1, U>{} % UnitRatio<U2, U>{}) *
            UnitRatio<U, CommonUnscaled>{};
+}
+
+namespace auimpl {
+template <typename U>
+AU_DEVICE_FUNC constexpr bool is_unit_positive() {
+    return IsPositive<MagT<U>>::value;
+}
+}  // namespace auimpl
+
+// Comparison of `Constant` with `Zero`.
+//
+// A Constant represents a value of 1 in its unit, which is never zero.
+//
+// (These are free function templates, rather than hidden friends, for compile time reasons: every
+// hidden friend adds work to instantiating each new `Constant` type.)
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator==(Constant<U>, Zero) {
+    return false;
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator!=(Constant<U>, Zero) {
+    return true;
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator<(Constant<U>, Zero) {
+    return !auimpl::is_unit_positive<U>();
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator<=(Constant<U>, Zero) {
+    return !auimpl::is_unit_positive<U>();
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator>(Constant<U>, Zero) {
+    return auimpl::is_unit_positive<U>();
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator>=(Constant<U>, Zero) {
+    return auimpl::is_unit_positive<U>();
+}
+
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator==(Zero, Constant<U>) {
+    return false;
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator!=(Zero, Constant<U>) {
+    return true;
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator<(Zero, Constant<U>) {
+    return auimpl::is_unit_positive<U>();
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator<=(Zero, Constant<U>) {
+    return auimpl::is_unit_positive<U>();
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator>(Zero, Constant<U>) {
+    return !auimpl::is_unit_positive<U>();
+}
+template <typename U>
+AU_DEVICE_FUNC constexpr bool operator>=(Zero, Constant<U>) {
+    return !auimpl::is_unit_positive<U>();
 }
 
 // Arithmetic operators mixing `Constant` with `Zero`.
@@ -10356,7 +10674,7 @@ AU_DEVICE_FUNC constexpr auto operator-(Zero, Constant<U>) {
     return -Constant<U>{};
 }
 
-namespace detail {
+namespace auimpl {
 
 // If the origin is already `Zero`, just return it.
 template <typename U>
@@ -10390,7 +10708,7 @@ struct MakeShapeshifterFromOriginMemberImpl<Quantity<OriginUnit, T>, U> {
     using type = decltype(value());
 };
 
-}  // namespace detail
+}  // namespace auimpl
 
 }  // namespace au
 
@@ -10436,17 +10754,17 @@ AU_DEVICE_FUNC constexpr auto make_quantity_point(T &&value) {
 template <typename P1, typename P2>
 struct AreQuantityPointTypesEquivalent;
 
-namespace detail {
+namespace auimpl {
 template <typename FromRep, typename ToRep>
 struct IntermediateRep;
-}  // namespace detail
+}  // namespace auimpl
 
 // Some units have an "origin".  This is not meaningful by itself, but its difference w.r.t. the
 // "origin" of another unit of the same Dimension _is_ meaningful.  This type trait provides access
 // to that difference.
 template <typename U1, typename U2>
 AU_DEVICE_FUNC constexpr auto origin_displacement(U1, U2) {
-    return make_constant(detail::ComputeOriginDisplacementUnit<AssociatedUnitForPoints<U1>,
+    return make_constant(auimpl::ComputeOriginDisplacementUnit<AssociatedUnitForPoints<U1>,
                                                                AssociatedUnitForPoints<U2>>{});
 }
 
@@ -10474,7 +10792,7 @@ class QuantityPoint {
               typename OtherRep,
               std::enable_if_t<HasSameDimension<UnitT, OtherUnit>::value, int> = 0>
     static constexpr bool should_enable_implicit_construction_from() {
-        using Com = CommonUnit<OtherUnit, detail::ComputeOriginDisplacementUnit<UnitT, OtherUnit>>;
+        using Com = CommonUnit<OtherUnit, auimpl::ComputeOriginDisplacementUnit<UnitT, OtherUnit>>;
         return std::is_convertible<Quantity<Com, OtherRep>, QuantityPoint::Diff>::value;
     }
     template <typename OtherUnit,
@@ -10535,7 +10853,7 @@ class QuantityPoint {
               typename RiskPolicyT = decltype(check_for(ALL_RISKS)),
               std::enable_if_t<IsConversionRiskPolicy<RiskPolicyT>::value, int> = 0>
     AU_DEVICE_FUNC constexpr auto as(RiskPolicyT policy = RiskPolicyT{}) const {
-        using ActualRep = detail::ResolveSameRep<Rep, NewRep>;
+        using ActualRep = auimpl::ResolveSameRep<Rep, NewRep>;
         return make_quantity_point<Unit>(in_impl<ActualRep>(Unit{}, policy));
     }
 
@@ -10545,7 +10863,7 @@ class QuantityPoint {
               typename RiskPolicyT = decltype(check_for(ALL_RISKS)),
               std::enable_if_t<!IsConversionRiskPolicy<NewUnit>::value, int> = 0>
     AU_DEVICE_FUNC constexpr auto as(NewUnit u, RiskPolicyT policy = RiskPolicyT{}) const {
-        using ActualRep = detail::ResolveSameRep<Rep, NewRep>;
+        using ActualRep = auimpl::ResolveSameRep<Rep, NewRep>;
         return make_quantity_point<AssociatedUnitForPoints<NewUnit>>(in_impl<ActualRep>(u, policy));
     }
 
@@ -10559,7 +10877,7 @@ class QuantityPoint {
               typename NewUnit,
               typename RiskPolicyT = decltype(check_for(ALL_RISKS))>
     AU_DEVICE_FUNC constexpr auto in(NewUnit u, RiskPolicyT policy = RiskPolicyT{}) const {
-        using ActualRep = detail::ResolveSameRep<Rep, NewRep>;
+        using ActualRep = auimpl::ResolveSameRep<Rep, NewRep>;
         return in_impl<ActualRep>(u, policy);
     }
 
@@ -10692,10 +11010,10 @@ class QuantityPoint {
     template <typename OtherRep, typename OtherPointUnitSlot, typename RiskPolicyT>
     AU_DEVICE_FUNC constexpr OtherRep in_impl(OtherPointUnitSlot, RiskPolicyT policy) const {
         using OtherUnit = AssociatedUnitForPoints<OtherPointUnitSlot>;
-        using OriginDisplacementUnit = detail::ComputeOriginDisplacementUnit<Unit, OtherUnit>;
+        using OriginDisplacementUnit = auimpl::ComputeOriginDisplacementUnit<Unit, OtherUnit>;
         using Common = CommonUnit<Unit, OtherUnit, OriginDisplacementUnit>;
 
-        using CalcRep = typename detail::IntermediateRep<Rep, OtherRep>::type;
+        using CalcRep = typename auimpl::IntermediateRep<Rep, OtherRep>::type;
 
         Quantity<Common, CalcRep> intermediate_result = rep_cast<CalcRep>(
             x_.template as<CalcRep>(Common{}, policy) + origin_displacement(OtherUnit{}, unit));
@@ -10713,14 +11031,14 @@ struct QuantityPointMaker {
 
     // lvalue: copy.  (Never move something the caller still owns; also the only thing that works
     // for a packed field, which can't bind to a non-const reference.)
-    template <typename T, typename Rep = detail::NormalizeRep<std::decay_t<T>>>
+    template <typename T, typename Rep = auimpl::NormalizeRep<std::decay_t<T>>>
     AU_DEVICE_FUNC constexpr auto operator()(const T &value) const {
         return QuantityPoint<Unit, Rep>{make_quantity<Unit>(value)};
     }
 
     // rvalue: move.
     template <typename T,
-              typename Rep = detail::NormalizeRep<std::decay_t<T>>,
+              typename Rep = auimpl::NormalizeRep<std::decay_t<T>>,
               typename = std::enable_if_t<!std::is_lvalue_reference<T>::value>>
     AU_DEVICE_FUNC constexpr auto operator()(T &&value) const {
         return QuantityPoint<Unit, Rep>{make_quantity<Unit>(std::move(value))};
@@ -10728,13 +11046,13 @@ struct QuantityPointMaker {
 
     template <typename U, typename R>
     AU_DEVICE_FUNC constexpr void operator()(Quantity<U, R>) const {
-        constexpr bool is_not_a_quantity = detail::AlwaysFalse<U, R>::value;
+        constexpr bool is_not_a_quantity = auimpl::AlwaysFalse<U, R>::value;
         static_assert(is_not_a_quantity, "Input to QuantityPointMaker is a Quantity");
     }
 
     template <typename U, typename R>
     AU_DEVICE_FUNC constexpr void operator()(QuantityPoint<U, R>) const {
-        constexpr bool is_not_already_a_quantity_point = detail::AlwaysFalse<U, R>::value;
+        constexpr bool is_not_already_a_quantity_point = auimpl::AlwaysFalse<U, R>::value;
         static_assert(is_not_already_a_quantity_point,
                       "Input to QuantityPointMaker is already a QuantityPoint");
     }
@@ -10767,14 +11085,14 @@ struct AppropriateCommonUnitImpl<QuantityPoint, Us...> : ComputeCommonPointUnit<
 template <typename U, typename R>
 struct AssociatedUnitImpl<QuantityPoint<U, R>> {
     static_assert(
-        detail::AlwaysFalse<U, R>::value,
+        auimpl::AlwaysFalse<U, R>::value,
         "Cannot pass QuantityPoint to a unit slot (see: "
         "https://aurora-opensource.github.io/au/main/troubleshooting/#quantity-to-unit-slot)");
 };
 template <typename U, typename R>
 struct AssociatedUnitForPointsImpl<QuantityPoint<U, R>> {
     static_assert(
-        detail::AlwaysFalse<U, R>::value,
+        auimpl::AlwaysFalse<U, R>::value,
         "Cannot pass QuantityPoint to a unit slot (see: "
         "https://aurora-opensource.github.io/au/main/troubleshooting/#quantity-to-unit-slot)");
 };
@@ -10793,7 +11111,7 @@ AU_DEVICE_FUNC constexpr auto rep_cast(QuantityPoint<Unit, Rep> q) {
     return q.template as<NewRep>(Unit{}, ignore(ALL_RISKS));
 }
 
-namespace detail {
+namespace auimpl {
 template <typename X, typename Y, typename Func>
 AU_DEVICE_FUNC constexpr auto using_common_point_unit(X x, Y y, Func f) {
     using R = std::common_type_t<typename X::Rep, typename Y::Rep>;
@@ -10805,47 +11123,47 @@ template <typename Op, typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto convert_and_compare(const QuantityPoint<U1, R1> &p1,
                                                   const QuantityPoint<U2, R2> &p2) {
     using U = CommonPointUnit<U1, U2>;
-    using ComRep1 = detail::CommonTypeButPreserveIntSignedness<R1, R2>;
-    using ComRep2 = detail::CommonTypeButPreserveIntSignedness<R2, R1>;
-    return detail::SignAwareComparison<UnitSign<U>, Op>{}(
+    using ComRep1 = auimpl::CommonTypeButPreserveIntSignedness<R1, R2>;
+    using ComRep2 = auimpl::CommonTypeButPreserveIntSignedness<R2, R1>;
+    return auimpl::SignAwareComparison<UnitSign<U>, Op>{}(
         p1.template in<ComRep1>(U{}, check_for(ALL_RISKS)),
         p2.template in<ComRep2>(U{}, check_for(ALL_RISKS)));
 }
-}  // namespace detail
+}  // namespace auimpl
 
 // Comparison functions for compatible QuantityPoint types.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator<(const QuantityPoint<U1, R1> &p1,
                                         const QuantityPoint<U2, R2> &p2) {
-    return detail::convert_and_compare<detail::Less>(p1, p2);
+    return auimpl::convert_and_compare<auimpl::Less>(p1, p2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator>(const QuantityPoint<U1, R1> &p1,
                                         const QuantityPoint<U2, R2> &p2) {
-    return detail::convert_and_compare<detail::Greater>(p1, p2);
+    return auimpl::convert_and_compare<auimpl::Greater>(p1, p2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator<=(const QuantityPoint<U1, R1> &p1,
                                          const QuantityPoint<U2, R2> &p2) {
-    return detail::convert_and_compare<detail::LessEqual>(p1, p2);
+    return auimpl::convert_and_compare<auimpl::LessEqual>(p1, p2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator>=(const QuantityPoint<U1, R1> &p1,
                                          const QuantityPoint<U2, R2> &p2) {
-    return detail::convert_and_compare<detail::GreaterEqual>(p1, p2);
+    return auimpl::convert_and_compare<auimpl::GreaterEqual>(p1, p2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator==(const QuantityPoint<U1, R1> &p1,
                                          const QuantityPoint<U2, R2> &p2) {
-    return detail::convert_and_compare<detail::Equal>(p1, p2);
+    return auimpl::convert_and_compare<auimpl::Equal>(p1, p2);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator!=(const QuantityPoint<U1, R1> &p1,
                                          const QuantityPoint<U2, R2> &p2) {
-    return detail::convert_and_compare<detail::NotEqual>(p1, p2);
+    return auimpl::convert_and_compare<auimpl::NotEqual>(p1, p2);
 }
 
-namespace detail {
+namespace auimpl {
 // Another subtlety arises when we mix QuantityPoint and Quantity in adding or subtracting.  We
 // actually don't want to use `CommonPointUnit`, because this is too restrictive if the units have
 // different origins.  Imagine adding a `Quantity<Kelvins>` to a `QuantityPoint<Celsius>`---we
@@ -10861,42 +11179,42 @@ template <typename Target, typename U>
 AU_DEVICE_FUNC constexpr auto borrow_origin(U u) {
     return Target{} * unit_ratio(u, Target{});
 }
-}  // namespace detail
+}  // namespace auimpl
 
 // Addition and subtraction functions for compatible QuantityPoint types.
 template <typename UnitP, typename UnitQ, typename RepP, typename RepQ>
 AU_DEVICE_FUNC constexpr auto operator+(const QuantityPoint<UnitP, RepP> &p,
                                         const Quantity<UnitQ, RepQ> &q) {
-    constexpr auto new_unit_q = detail::borrow_origin<UnitP>(UnitQ{});
-    return detail::using_common_point_unit(p, q.as(new_unit_q), detail::plus);
+    constexpr auto new_unit_q = auimpl::borrow_origin<UnitP>(UnitQ{});
+    return auimpl::using_common_point_unit(p, q.as(new_unit_q), auimpl::plus);
 }
 template <typename UnitQ, typename UnitP, typename RepQ, typename RepP>
 AU_DEVICE_FUNC constexpr auto operator+(const Quantity<UnitQ, RepQ> &q,
                                         const QuantityPoint<UnitP, RepP> &p) {
-    constexpr auto new_unit_q = detail::borrow_origin<UnitP>(UnitQ{});
-    return detail::using_common_point_unit(q.as(new_unit_q), p, detail::plus);
+    constexpr auto new_unit_q = auimpl::borrow_origin<UnitP>(UnitQ{});
+    return auimpl::using_common_point_unit(q.as(new_unit_q), p, auimpl::plus);
 }
 template <typename UnitP, typename UnitQ, typename R1, typename RepQ>
 AU_DEVICE_FUNC constexpr auto operator-(const QuantityPoint<UnitP, R1> &p,
                                         const Quantity<UnitQ, RepQ> &q) {
-    constexpr auto new_unit_q = detail::borrow_origin<UnitP>(UnitQ{});
-    return detail::using_common_point_unit(p, q.as(new_unit_q), detail::minus);
+    constexpr auto new_unit_q = auimpl::borrow_origin<UnitP>(UnitQ{});
+    return auimpl::using_common_point_unit(p, q.as(new_unit_q), auimpl::minus);
 }
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto operator-(const QuantityPoint<U1, R1> &p1,
                                         const QuantityPoint<U2, R2> &p2) {
-    return detail::using_common_point_unit(p1, p2, detail::minus);
+    return auimpl::using_common_point_unit(p1, p2, auimpl::minus);
 }
 
 #if defined(__cpp_impl_three_way_comparison) && __cpp_impl_three_way_comparison >= 201907L
 template <typename U1, typename R1, typename U2, typename R2>
 AU_DEVICE_FUNC constexpr auto operator<=>(const QuantityPoint<U1, R1> &lhs,
                                           const QuantityPoint<U2, R2> &rhs) {
-    return detail::convert_and_compare<detail::ThreeWayCompare>(lhs, rhs);
+    return auimpl::convert_and_compare<auimpl::ThreeWayCompare>(lhs, rhs);
 }
 #endif
 
-namespace detail {
+namespace auimpl {
 
 // We simply want a version of `std::make_signed_t` that won't choke on non-integral types.
 template <typename T>
@@ -10916,7 +11234,7 @@ template <typename FromRep, typename ToRep>
 struct IntermediateRep
     : IntermediateRepImpl<std::common_type_t<FromRep, ToRep>, std::is_signed<ToRep>::value> {};
 
-}  // namespace detail
+}  // namespace auimpl
 
 //
 // Formatter implementation for fmtlib or `std::format`.
@@ -11000,7 +11318,7 @@ AU_DEVICE_VAR constexpr auto m = SymbolFor<Meters>{};
 
 namespace au {
 
-namespace detail {
+namespace auimpl {
 
 // Trait to detect if a type is a Pow or RatioPow (i.e., has a non-trivial exponent).
 template <typename U>
@@ -11047,7 +11365,7 @@ constexpr auto make_prefixed_unit_label(const StringConstant<N> &prefix, U) {
     return concatenate(prefix, brackets_if<FirstInNumeratorHasPower<U>::value>(unit_label<U>()));
 }
 
-}  // namespace detail
+}  // namespace auimpl
 
 template <template <class U> class Prefix>
 struct PrefixApplier {
@@ -11062,7 +11380,7 @@ struct PrefixApplier {
     template <typename U>
     AU_DEVICE_FUNC constexpr auto operator()(Constant<U>) const {
         return Constant<
-            ComputeScaledUnit<Prefix<detail::UnscaledUnit<U>>, detail::UnitCoefficient<U>>>{};
+            ComputeScaledUnit<Prefix<auimpl::UnscaledUnit<U>>, auimpl::UnitCoefficient<U>>>{};
     }
 
     // Applying a Prefix to `Zero` (as we would get from, say, `0_g`) leaves it unchanged: any
@@ -11101,9 +11419,9 @@ struct PrefixApplier {
 
 template <typename U>
 struct Quetta : decltype(U{} * pow<30>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Q"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Q"), U{});
 };
 template <typename U>
 constexpr typename Quetta<U>::LabelT Quetta<U>::label;
@@ -11111,9 +11429,9 @@ AU_DEVICE_VAR constexpr auto quetta = PrefixApplier<Quetta>{};
 
 template <typename U>
 struct Ronna : decltype(U{} * pow<27>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("R"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("R"), U{});
 };
 template <typename U>
 constexpr typename Ronna<U>::LabelT Ronna<U>::label;
@@ -11121,9 +11439,9 @@ AU_DEVICE_VAR constexpr auto ronna = PrefixApplier<Ronna>{};
 
 template <typename U>
 struct Yotta : decltype(U{} * pow<24>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Y"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Y"), U{});
 };
 template <typename U>
 constexpr typename Yotta<U>::LabelT Yotta<U>::label;
@@ -11131,9 +11449,9 @@ AU_DEVICE_VAR constexpr auto yotta = PrefixApplier<Yotta>{};
 
 template <typename U>
 struct Zetta : decltype(U{} * pow<21>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Z"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Z"), U{});
 };
 template <typename U>
 constexpr typename Zetta<U>::LabelT Zetta<U>::label;
@@ -11141,9 +11459,9 @@ AU_DEVICE_VAR constexpr auto zetta = PrefixApplier<Zetta>{};
 
 template <typename U>
 struct Exa : decltype(U{} * pow<18>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("E"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("E"), U{});
 };
 template <typename U>
 constexpr typename Exa<U>::LabelT Exa<U>::label;
@@ -11151,9 +11469,9 @@ AU_DEVICE_VAR constexpr auto exa = PrefixApplier<Exa>{};
 
 template <typename U>
 struct Peta : decltype(U{} * pow<15>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("P"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("P"), U{});
 };
 template <typename U>
 constexpr typename Peta<U>::LabelT Peta<U>::label;
@@ -11161,9 +11479,9 @@ AU_DEVICE_VAR constexpr auto peta = PrefixApplier<Peta>{};
 
 template <typename U>
 struct Tera : decltype(U{} * pow<12>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("T"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("T"), U{});
 };
 template <typename U>
 constexpr typename Tera<U>::LabelT Tera<U>::label;
@@ -11171,9 +11489,9 @@ AU_DEVICE_VAR constexpr auto tera = PrefixApplier<Tera>{};
 
 template <typename U>
 struct Giga : decltype(U{} * pow<9>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("G"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("G"), U{});
 };
 template <typename U>
 constexpr typename Giga<U>::LabelT Giga<U>::label;
@@ -11181,9 +11499,9 @@ AU_DEVICE_VAR constexpr auto giga = PrefixApplier<Giga>{};
 
 template <typename U>
 struct Mega : decltype(U{} * pow<6>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("M"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("M"), U{});
 };
 template <typename U>
 constexpr typename Mega<U>::LabelT Mega<U>::label;
@@ -11191,9 +11509,9 @@ AU_DEVICE_VAR constexpr auto mega = PrefixApplier<Mega>{};
 
 template <typename U>
 struct Kilo : decltype(U{} * pow<3>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("k"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("k"), U{});
 };
 template <typename U>
 constexpr typename Kilo<U>::LabelT Kilo<U>::label;
@@ -11201,9 +11519,9 @@ AU_DEVICE_VAR constexpr auto kilo = PrefixApplier<Kilo>{};
 
 template <typename U>
 struct Hecto : decltype(U{} * pow<2>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("h"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("h"), U{});
 };
 template <typename U>
 constexpr typename Hecto<U>::LabelT Hecto<U>::label;
@@ -11211,9 +11529,9 @@ AU_DEVICE_VAR constexpr auto hecto = PrefixApplier<Hecto>{};
 
 template <typename U>
 struct Deka : decltype(U{} * pow<1>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("da"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("da"), U{});
 };
 template <typename U>
 constexpr typename Deka<U>::LabelT Deka<U>::label;
@@ -11221,9 +11539,9 @@ AU_DEVICE_VAR constexpr auto deka = PrefixApplier<Deka>{};
 
 template <typename U>
 struct Deci : decltype(U{} * pow<-1>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("d"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("d"), U{});
 };
 template <typename U>
 constexpr typename Deci<U>::LabelT Deci<U>::label;
@@ -11231,9 +11549,9 @@ AU_DEVICE_VAR constexpr auto deci = PrefixApplier<Deci>{};
 
 template <typename U>
 struct Centi : decltype(U{} * pow<-2>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("c"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("c"), U{});
 };
 template <typename U>
 constexpr typename Centi<U>::LabelT Centi<U>::label;
@@ -11241,9 +11559,9 @@ AU_DEVICE_VAR constexpr auto centi = PrefixApplier<Centi>{};
 
 template <typename U>
 struct Milli : decltype(U{} * pow<-3>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("m"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("m"), U{});
 };
 template <typename U>
 constexpr typename Milli<U>::LabelT Milli<U>::label;
@@ -11251,9 +11569,9 @@ AU_DEVICE_VAR constexpr auto milli = PrefixApplier<Milli>{};
 
 template <typename U>
 struct Micro : decltype(U{} * pow<-6>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("u"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("u"), U{});
 };
 template <typename U>
 constexpr typename Micro<U>::LabelT Micro<U>::label;
@@ -11261,9 +11579,9 @@ AU_DEVICE_VAR constexpr auto micro = PrefixApplier<Micro>{};
 
 template <typename U>
 struct Nano : decltype(U{} * pow<-9>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("n"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("n"), U{});
 };
 template <typename U>
 constexpr typename Nano<U>::LabelT Nano<U>::label;
@@ -11271,9 +11589,9 @@ AU_DEVICE_VAR constexpr auto nano = PrefixApplier<Nano>{};
 
 template <typename U>
 struct Pico : decltype(U{} * pow<-12>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("p"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("p"), U{});
 };
 template <typename U>
 constexpr typename Pico<U>::LabelT Pico<U>::label;
@@ -11281,9 +11599,9 @@ AU_DEVICE_VAR constexpr auto pico = PrefixApplier<Pico>{};
 
 template <typename U>
 struct Femto : decltype(U{} * pow<-15>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("f"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("f"), U{});
 };
 template <typename U>
 constexpr typename Femto<U>::LabelT Femto<U>::label;
@@ -11291,9 +11609,9 @@ AU_DEVICE_VAR constexpr auto femto = PrefixApplier<Femto>{};
 
 template <typename U>
 struct Atto : decltype(U{} * pow<-18>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("a"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("a"), U{});
 };
 template <typename U>
 constexpr typename Atto<U>::LabelT Atto<U>::label;
@@ -11301,9 +11619,9 @@ AU_DEVICE_VAR constexpr auto atto = PrefixApplier<Atto>{};
 
 template <typename U>
 struct Zepto : decltype(U{} * pow<-21>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("z"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("z"), U{});
 };
 template <typename U>
 constexpr typename Zepto<U>::LabelT Zepto<U>::label;
@@ -11311,9 +11629,9 @@ AU_DEVICE_VAR constexpr auto zepto = PrefixApplier<Zepto>{};
 
 template <typename U>
 struct Yocto : decltype(U{} * pow<-24>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("y"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("y"), U{});
 };
 template <typename U>
 constexpr typename Yocto<U>::LabelT Yocto<U>::label;
@@ -11321,9 +11639,9 @@ AU_DEVICE_VAR constexpr auto yocto = PrefixApplier<Yocto>{};
 
 template <typename U>
 struct Ronto : decltype(U{} * pow<-27>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("r"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("r"), U{});
 };
 template <typename U>
 constexpr typename Ronto<U>::LabelT Ronto<U>::label;
@@ -11331,9 +11649,9 @@ AU_DEVICE_VAR constexpr auto ronto = PrefixApplier<Ronto>{};
 
 template <typename U>
 struct Quecto : decltype(U{} * pow<-30>(mag<10>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<1, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<1, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("q"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("q"), U{});
 };
 template <typename U>
 constexpr typename Quecto<U>::LabelT Quecto<U>::label;
@@ -11344,9 +11662,9 @@ AU_DEVICE_VAR constexpr auto quecto = PrefixApplier<Quecto>{};
 
 template <typename U>
 struct Yobi : decltype(U{} * pow<80>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Yi"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Yi"), U{});
 };
 template <typename U>
 constexpr typename Yobi<U>::LabelT Yobi<U>::label;
@@ -11354,9 +11672,9 @@ AU_DEVICE_VAR constexpr auto yobi = PrefixApplier<Yobi>{};
 
 template <typename U>
 struct Zebi : decltype(U{} * pow<70>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Zi"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Zi"), U{});
 };
 template <typename U>
 constexpr typename Zebi<U>::LabelT Zebi<U>::label;
@@ -11364,9 +11682,9 @@ AU_DEVICE_VAR constexpr auto zebi = PrefixApplier<Zebi>{};
 
 template <typename U>
 struct Exbi : decltype(U{} * pow<60>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Ei"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Ei"), U{});
 };
 template <typename U>
 constexpr typename Exbi<U>::LabelT Exbi<U>::label;
@@ -11374,9 +11692,9 @@ AU_DEVICE_VAR constexpr auto exbi = PrefixApplier<Exbi>{};
 
 template <typename U>
 struct Pebi : decltype(U{} * pow<50>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Pi"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Pi"), U{});
 };
 template <typename U>
 constexpr typename Pebi<U>::LabelT Pebi<U>::label;
@@ -11384,9 +11702,9 @@ AU_DEVICE_VAR constexpr auto pebi = PrefixApplier<Pebi>{};
 
 template <typename U>
 struct Tebi : decltype(U{} * pow<40>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Ti"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Ti"), U{});
 };
 template <typename U>
 constexpr typename Tebi<U>::LabelT Tebi<U>::label;
@@ -11394,9 +11712,9 @@ AU_DEVICE_VAR constexpr auto tebi = PrefixApplier<Tebi>{};
 
 template <typename U>
 struct Gibi : decltype(U{} * pow<30>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Gi"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Gi"), U{});
 };
 template <typename U>
 constexpr typename Gibi<U>::LabelT Gibi<U>::label;
@@ -11404,9 +11722,9 @@ AU_DEVICE_VAR constexpr auto gibi = PrefixApplier<Gibi>{};
 
 template <typename U>
 struct Mebi : decltype(U{} * pow<20>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Mi"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Mi"), U{});
 };
 template <typename U>
 constexpr typename Mebi<U>::LabelT Mebi<U>::label;
@@ -11414,9 +11732,9 @@ AU_DEVICE_VAR constexpr auto mebi = PrefixApplier<Mebi>{};
 
 template <typename U>
 struct Kibi : decltype(U{} * pow<10>(mag<2>())) {
-    using LabelT = typename detail::PrefixedUnitLabel<2, U>::LabelT;
+    using LabelT = typename auimpl::PrefixedUnitLabel<2, U>::LabelT;
     static constexpr LabelT label =
-        detail::make_prefixed_unit_label(detail::as_string_constant("Ki"), U{});
+        auimpl::make_prefixed_unit_label(auimpl::as_string_constant("Ki"), U{});
 };
 template <typename U>
 constexpr typename Kibi<U>::LabelT Kibi<U>::label;
@@ -11444,7 +11762,7 @@ using std::sin;
 using std::sqrt;
 using std::tan;
 
-namespace detail {
+namespace auimpl {
 
 // This utility handles converting Quantity to Radians in a uniform way, while also giving a more
 // direct error message via the static_assert if users make a coding error and pass the wrong type.
@@ -11516,7 +11834,7 @@ struct RoundingRepImpl<Quantity<U, R>, RoundingUnits> {
 template <typename U, typename R, typename RoundingUnits>
 struct RoundingRepImpl<QuantityPoint<U, R>, RoundingUnits>
     : RoundingRepImpl<Quantity<U, R>, RoundingUnits> {};
-}  // namespace detail
+}  // namespace auimpl
 
 // The absolute value of a Quantity.
 template <typename U, typename R>
@@ -11614,7 +11932,7 @@ AU_DEVICE_FUNC constexpr auto copysign(Quantity<U1, R1> mag, Quantity<U2, R2> sg
 // Wrapper for std::cos() which accepts a strongly typed angle quantity.
 template <typename U, typename R>
 AU_DEVICE_FUNC auto cos(Quantity<U, R> q) {
-    return std::cos(detail::in_radians(q));
+    return std::cos(auimpl::in_radians(q));
 }
 
 // The floating point remainder of two values of the same dimension.
@@ -11631,7 +11949,7 @@ AU_DEVICE_FUNC constexpr auto int_pow(Quantity<U, R> q) {
     static_assert((!std::is_integral<R>::value) || (Exp >= 0),
                   "Negative exponent on integral represented units are not supported.");
 
-    return make_quantity<UnitPower<U, Exp>>(detail::int_pow_impl(q.in(U{}), Exp));
+    return make_quantity<UnitPower<U, Exp>>(auimpl::int_pow_impl(q.in(U{}), Exp));
 }
 
 //
@@ -11756,7 +12074,7 @@ AU_DEVICE_FUNC constexpr auto lerp(QuantityPoint<U1, R1> p1, QuantityPoint<U2, R
 }
 #endif
 
-namespace detail {
+namespace auimpl {
 // We can't use lambdas in `constexpr` contexts until C++17, so we make a manual function object.
 struct MaxByValue {
     template <template <class, class> class Q, typename U1, typename R1, typename U2, typename R2>
@@ -11768,14 +12086,14 @@ struct MaxByValue {
         return (qc2 < qc1) ? qc1 : qc2;
     }
 };
-}  // namespace detail
+}  // namespace auimpl
 
 // The maximum of two values of the same dimension.
 //
 // Unlike std::max, returns by value rather than by reference, because the types might differ.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto max(Quantity<U1, R1> q1, Quantity<U2, R2> q2) {
-    return detail::MaxByValue{}(q1, q2);
+    return auimpl::MaxByValue{}(q1, q2);
 }
 
 // The maximum of two point values of the same dimension.
@@ -11783,7 +12101,7 @@ AU_DEVICE_FUNC constexpr auto max(Quantity<U1, R1> q1, Quantity<U2, R2> q2) {
 // Unlike std::max, returns by value rather than by reference, because the types might differ.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto max(QuantityPoint<U1, R1> p1, QuantityPoint<U2, R2> p2) {
-    return detail::MaxByValue{}(p1, p2);
+    return auimpl::MaxByValue{}(p1, p2);
 }
 
 // Overload to resolve ambiguity for identical `QuantityPoint` types.
@@ -11792,10 +12110,10 @@ AU_DEVICE_FUNC constexpr auto max(QuantityPoint<U1, R1> p1, QuantityPoint<U2, R2
 // make an unqualified `max` call.
 template <typename U, typename R>
 AU_DEVICE_FUNC constexpr auto max(QuantityPoint<U, R> a, QuantityPoint<U, R> b) {
-    return detail::MaxByValue{}(a, b);
+    return auimpl::MaxByValue{}(a, b);
 }
 
-namespace detail {
+namespace auimpl {
 // We can't use lambdas in `constexpr` contexts until C++17, so we make a manual function object.
 struct MinByValue {
     template <template <class, class> class Q, typename U1, typename R1, typename U2, typename R2>
@@ -11807,14 +12125,14 @@ struct MinByValue {
         return (qc2 < qc1) ? qc2 : qc1;
     }
 };
-}  // namespace detail
+}  // namespace auimpl
 
 // The minimum of two values of the same dimension.
 //
 // Unlike std::min, returns by value rather than by reference, because the types might differ.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto min(Quantity<U1, R1> q1, Quantity<U2, R2> q2) {
-    return detail::MinByValue{}(q1, q2);
+    return auimpl::MinByValue{}(q1, q2);
 }
 
 // The minimum of two point values of the same dimension.
@@ -11822,7 +12140,7 @@ AU_DEVICE_FUNC constexpr auto min(Quantity<U1, R1> q1, Quantity<U2, R2> q2) {
 // Unlike std::min, returns by value rather than by reference, because the types might differ.
 template <typename U1, typename U2, typename R1, typename R2>
 AU_DEVICE_FUNC constexpr auto min(QuantityPoint<U1, R1> p1, QuantityPoint<U2, R2> p2) {
-    return detail::MinByValue{}(p1, p2);
+    return auimpl::MinByValue{}(p1, p2);
 }
 
 // Overload to resolve ambiguity for identical `QuantityPoint` types.
@@ -11831,7 +12149,7 @@ AU_DEVICE_FUNC constexpr auto min(QuantityPoint<U1, R1> p1, QuantityPoint<U2, R2
 // make an unqualified `min` call.
 template <typename U, typename R>
 AU_DEVICE_FUNC constexpr auto min(QuantityPoint<U, R> a, QuantityPoint<U, R> b) {
-    return detail::MinByValue{}(a, b);
+    return auimpl::MinByValue{}(a, b);
 }
 
 template <typename U0, typename R0, typename... Us, typename... Rs>
@@ -11878,13 +12196,13 @@ AU_DEVICE_FUNC auto remainder(Quantity<U1, R1> q1, Quantity<U2, R2> q2) {
 // a) Version for Quantity.
 template <typename RoundingUnits, typename U, typename R>
 AU_DEVICE_FUNC auto round_in(RoundingUnits rounding_units, Quantity<U, R> q) {
-    using OurRoundingRep = detail::RoundingRep<Quantity<U, R>, RoundingUnits>;
+    using OurRoundingRep = auimpl::RoundingRep<Quantity<U, R>, RoundingUnits>;
     return std::round(q.template in<OurRoundingRep>(rounding_units));
 }
 // b) Version for QuantityPoint.
 template <typename RoundingUnits, typename U, typename R>
 AU_DEVICE_FUNC auto round_in(RoundingUnits rounding_units, QuantityPoint<U, R> p) {
-    using OurRoundingRep = detail::RoundingRep<QuantityPoint<U, R>, RoundingUnits>;
+    using OurRoundingRep = auimpl::RoundingRep<QuantityPoint<U, R>, RoundingUnits>;
     return std::round(p.template in<OurRoundingRep>(rounding_units));
 }
 
@@ -11962,13 +12280,13 @@ AU_DEVICE_FUNC constexpr auto round_as(RoundingUnits rounding_units, Constant<U>
 // a) Version for Quantity.
 template <typename RoundingUnits, typename U, typename R>
 AU_DEVICE_FUNC auto floor_in(RoundingUnits rounding_units, Quantity<U, R> q) {
-    using OurRoundingRep = detail::RoundingRep<Quantity<U, R>, RoundingUnits>;
+    using OurRoundingRep = auimpl::RoundingRep<Quantity<U, R>, RoundingUnits>;
     return std::floor(q.template in<OurRoundingRep>(rounding_units));
 }
 // b) Version for QuantityPoint.
 template <typename RoundingUnits, typename U, typename R>
 AU_DEVICE_FUNC auto floor_in(RoundingUnits rounding_units, QuantityPoint<U, R> p) {
-    using OurRoundingRep = detail::RoundingRep<QuantityPoint<U, R>, RoundingUnits>;
+    using OurRoundingRep = auimpl::RoundingRep<QuantityPoint<U, R>, RoundingUnits>;
     return std::floor(p.template in<OurRoundingRep>(rounding_units));
 }
 
@@ -12045,13 +12363,13 @@ AU_DEVICE_FUNC constexpr auto floor_as(RoundingUnits rounding_units, Constant<U>
 // a) Version for Quantity.
 template <typename RoundingUnits, typename U, typename R>
 AU_DEVICE_FUNC auto ceil_in(RoundingUnits rounding_units, Quantity<U, R> q) {
-    using OurRoundingRep = detail::RoundingRep<Quantity<U, R>, RoundingUnits>;
+    using OurRoundingRep = auimpl::RoundingRep<Quantity<U, R>, RoundingUnits>;
     return std::ceil(q.template in<OurRoundingRep>(rounding_units));
 }
 // b) Version for QuantityPoint.
 template <typename RoundingUnits, typename U, typename R>
 AU_DEVICE_FUNC auto ceil_in(RoundingUnits rounding_units, QuantityPoint<U, R> p) {
-    using OurRoundingRep = detail::RoundingRep<QuantityPoint<U, R>, RoundingUnits>;
+    using OurRoundingRep = auimpl::RoundingRep<QuantityPoint<U, R>, RoundingUnits>;
     return std::ceil(p.template in<OurRoundingRep>(rounding_units));
 }
 
@@ -12172,7 +12490,7 @@ AU_DEVICE_FUNC constexpr auto int_round_as_explicit_rep_impl(RoundingUnits, QTyp
     // Compute the fractional remainder `val - trunced` in an intermediate rep that is both precise
     // enough to preserve `val`'s fractional part (so it must be at least as precise as `R`) and
     // wide enough to hold the (already truncated) integer value (so it must cover `OutputRep`).
-    using CalcRep = typename detail::IntermediateRep<R, OutputRep>::type;
+    using CalcRep = typename auimpl::IntermediateRep<R, OutputRep>::type;
 
     trunced.data_in(target) +=
         (rep_cast<CalcRep>(val) - rep_cast<CalcRep>(trunced))
@@ -12449,7 +12767,7 @@ AU_DEVICE_FUNC constexpr auto int_ceil_in(RoundingUnits rounding_units, Constant
 // Wrapper for std::sin() which accepts a strongly typed angle quantity.
 template <typename U, typename R>
 AU_DEVICE_FUNC auto sin(Quantity<U, R> q) {
-    return std::sin(detail::in_radians(q));
+    return std::sin(auimpl::in_radians(q));
 }
 
 // Wrapper for std::sqrt() which handles Quantity types.
@@ -12461,7 +12779,7 @@ AU_DEVICE_FUNC auto sqrt(Quantity<U, R> q) {
 // Wrapper for std::tan() which accepts a strongly typed angle quantity.
 template <typename U, typename R>
 AU_DEVICE_FUNC auto tan(Quantity<U, R> q) {
-    return std::tan(detail::in_radians(q));
+    return std::tan(auimpl::in_radians(q));
 }
 
 }  // namespace au
